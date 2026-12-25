@@ -1,0 +1,26 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: Lire l'élément de la prochaine vague et y répondre, est-ce amusant pendant 30 vagues ?
+// Date: 2026-12-25
+// Global tuning values, each with value, min, max and step, read live. The per-unit tables
+// (enemies, towers, maps, waves) are in js/data.js.
+window.CONFIG = {
+  seed: 1, // every gameplay random call reads the seeded generator (or ?seed= in the address)
+  volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
+  strongMult: { value: 2.5, min: 1, max: 4, step: 0.1 },       // damage against the countered element
+  weakMult: { value: 0.25, min: 0, max: 1, step: 0.05 },      // damage against the three others
+  startMoney: { value: 260, min: 100, max: 1000, step: 10 }, // coins
+  startLives: { value: 60, min: 1, max: 200, step: 1 },      // lives
+  hpMult: { value: 1, min: 0.3, max: 3, step: 0.05 },        // all enemy health
+  hpGrowth: { value: 1.09, min: 1, max: 1.2, step: 0.005 }, // health multiplier per wave
+  rewardMult: { value: 0.8, min: 0.2, max: 3, step: 0.05 },    // coins per kill
+  waveBonus: { value: 40, min: 0, max: 300, step: 5 },       // coins at the end of wave 1
+  waveBonusStep: { value: 3, min: 0, max: 40, step: 1 },     // extra bonus per wave
+  waveBreath: { value: 4, min: 0, max: 20, step: 0.5 },     // seconds before the next wave when waves are automatic
+  upDmg: { value: 1.6, min: 1, max: 3, step: 0.05 },         // damage multiplier per level
+  upRate: { value: 1.08, min: 1, max: 2, step: 0.01 },       // fire rate multiplier per level
+  upRange: { value: 1.06, min: 1, max: 1.5, step: 0.01 },    // range multiplier per level
+  upCost2: { value: 0.7, min: 0.1, max: 3, step: 0.05 },     // price of level 2, share of the tower's price
+  upCost3: { value: 1.2, min: 0.1, max: 4, step: 0.05 },     // price of level 3
+  upCostSpec: { value: 2.4, min: 0.5, max: 8, step: 0.1 },   // price of a specialisation
+  sellBack: { value: 0.75, min: 0, max: 1, step: 0.05 },     // share of the price returned
+};
