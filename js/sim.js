@@ -44,6 +44,8 @@
       this.mapId = opts.map || 'prairie';
       this.map = TD.MAPS[this.mapId];
       this.roads = this.map.paths.map(p => new Road(p));
+      this.air = this.map.paths.map(p => new Road([p[0], p[p.length - 1]])); // the flyers' way, straight
+      const far = this.air.reduce((a, b) => b.len > a.len ? b : a); this.air = this.air.map(r => r.len < cfg('skyMin') ? far : r);
       this.seed = opts.seed || 1;
       this.t = 0; this.id = 1;
       this.diffId = opts.diff || 'normal'; this.diff = TD.DIFFS[this.diffId];
@@ -82,10 +84,10 @@
       return base.map(([k, c, gap, delay]) => [k, TD.ENEMIES[k].boss ? 1 + Math.floor(x / 20) : Math.round(c * (1 + x * 0.04)), gap / (1 + x * 0.03), delay]);
     }
     /** The daily challenge turns the wheel: each base kind becomes the one of another element. */
-    turn(k) { const i = TD.KINDS.indexOf(k); return i < 0 ? k : TD.KINDS[(i + this.day.rot * 2) % 8]; }
+    turn(k) { const f = TD.FLYERS.indexOf(k); if (f >= 0) return TD.FLYERS[(f + this.day.rot) % 4]; const i = TD.KINDS.indexOf(k); return i < 0 ? k : TD.KINDS[(i + this.day.rot * 2) % 8]; }
     /** After a win: the same defence against waves without end. */
     goEndless() { this.endless = true; this.over = null; }
-    hpScale(n) { return cfg('hpMult') * this.diff.hp * (this.day ? cfg('dayHp') : 1) * Math.pow(cfg('hpGrowth'), n - 1); }
+    hpScale(n) { return cfg('hpMult') * this.diff.hp * (this.map.hp || 1) * (this.day ? cfg('dayHp') : 1) * Math.pow(cfg('hpGrowth'), n - 1); }
     /** Whether the next wave can be called while this one still walks: all of it is out, and no boss is left. */
     canCall() { return this.active && !this.over && !this.queue.length && !!this.waveDef(this.wave + 1) && !this.enemies.some(e => e.def.boss); }
     startWave() {
@@ -111,7 +113,9 @@
       this.place(e); this.enemies.push(e);
       return e;
     }
-    place(e) { const p = this.roads[e.road].at(e.d); e.x = p.x; e.y = p.y; if (Math.abs(p.dx) > 0.5) e.flip = p.dx < 0 ? -1 : 1; }
+    /** The way an enemy follows: its road, or straight ahead for a flyer. */
+    way(e) { return (e.def.fly ? this.air : this.roads)[e.road]; }
+    place(e) { const p = this.way(e).at(e.d); e.x = p.x; e.y = p.y; if (Math.abs(p.dx) > 0.5) e.flip = p.dx < 0 ? -1 : 1; }
 
     // ---- Spells
     /** Casts a spell; the meteor needs a point. Returns whether it went off. */
@@ -206,10 +210,10 @@
     target(t, skip) {
       let best = null, score = -Infinity;
       for (const e of this.enemies) {
-        if (e.dead || e.d < 20 || (skip && skip.includes(e))) continue;
+        if (e.dead || e.d < 20 || (e.def.fly && t.def.type === 'zone') || (skip && skip.includes(e))) continue;
         const dd = Math.hypot(e.x - t.x, e.y - t.y);
         if (dd > t.s.range + e.r * 0.5) continue;
-        const left = this.roads[e.road].len - e.d;
+        const left = this.way(e).len - e.d;
         const v = t.mode === 'fort' ? e.hp : t.mode === 'proche' ? -dd : t.mode === 'dernier' ? left : -left;
         // an enemy the tower counters comes first: the wheel should help, not fight the player
         const s = v + (e.el === t.def.contre ? 1e6 : 0);
@@ -227,7 +231,7 @@
       const d = t.def;
       if (d.type === 'rapide') this.shots.push({ t, e, k: t.k, x: t.x, y: t.y - 22, tx: e.x, ty: e.y, dmg: t.s.dmg, left: t.s.bounce || 0, seen: [e] });
       else {
-        const lead = this.roads[e.road].at(e.d + this.speedOf(e) * d.fly);
+        const lead = this.way(e).at(e.d + this.speedOf(e) * d.fly);
         this.shots.push({ t, zone: true, k: t.k, x0: t.x, y0: t.y - 26, x: t.x, y: t.y - 26, tx: lead.x, ty: lead.y, age: -i * 0.12, fly: d.fly, dmg: t.s.dmg, splash: t.s.splash });
       }
     }
@@ -241,7 +245,7 @@
       const d = e.def, p = d.dash || d.heal || d.blink || d.shock; e.boost -= dt; if (!p || e.stun > 0) return;
       e.pw -= dt; if (e.pw > 0) return; e.pw = p.every;
       if (d.dash) { e.boost = p.for; e.boostX = p.x; }
-      if (d.blink) { const x = e.x, y = e.y; e.d = Math.min(this.roads[e.road].len - 5, e.d + p.d); this.place(e); this.emit('blink', { x, y, x2: e.x, y2: e.y }); }
+      if (d.blink) { const x = e.x, y = e.y; e.d = Math.min(this.way(e).len - 5, e.d + p.d); this.place(e); this.emit('blink', { x, y, x2: e.x, y2: e.y }); }
       if (d.heal) { for (const o of this.enemies) if (o !== e && !o.dead && !o.def.boss && Math.hypot(o.x - e.x, o.y - e.y) < p.r) { o.hp = Math.min(o.max, o.hp + o.max * p.part); if (!o.def.heal) { o.boost = p.for; o.boostX = p.x; } } this.emit('heal', { x: e.x, y: e.y, r: p.r }); }
       if (d.shock) {
         const near = this.towers.filter(t => !t.s.guarded && !t.s.guard && t.stun <= 0).map(t => [Math.hypot(t.x - e.x, t.y - e.y), t]).filter(q => q[0] < p.r).sort((a, b) => a[0] - b[0]).slice(0, p.n || 1);
@@ -265,7 +269,7 @@
       const f = TD.FAMILY[t.def.contre];
       if (!(e.markT > 0) || e.mark === f) { e.mark = f; e.markT = 4; e.markDmg = dmg; return; }
       if (e.reactCd > 0) return;
-      const id = [e.mark, f].sort().join('+'), R = TD.REACTIONS[id], sum = (dmg + e.markDmg) * cfg('reactDmg') * this.mod('react', 1) * (1 + this.tal('alchimie')), big = e.def.boss ? 0.2 : e.r > 25 ? 0.6 : 1;
+      const id = [e.mark, f].sort().join('+'), R = TD.REACTIONS[id], sum = (dmg + e.markDmg) * cfg('reactDmg') * (t.def.contre === e.el ? 1 : cfg('reactWeak')) * this.mod('react', 1) * (1 + this.tal('alchimie')), big = e.def.boss ? 0.2 : e.r > 25 ? 0.6 : 1;
       e.markT = 0; e.reactCd = cfg('reactCd'); this.reacts++;
       this.emit('react', { x: e.x, y: e.y - e.r, id, r: R.r || 45 });
       const around = r => this.enemies.filter(o => !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < r);
@@ -287,11 +291,11 @@
     damage(e, dmg, t, quiet, raw) {
       if (e.dead) return;
       const strong = !t || t.def.contre === e.el, tally = t || { dealt: 0 };
-      if (t && !raw) dmg *= strong ? cfg('strongMult') : cfg('weakMult');
+      if (t && !raw) dmg *= (strong ? cfg('strongMult') : cfg('weakMult')) * (e.def.armor && t.def.type === 'rapide' ? 1 - cfg('armor') : 1);
       if (e.sh > 0) { const a = Math.min(e.sh, dmg); e.sh -= a; dmg -= a; tally.dealt += a; e.hit = quiet ? e.hit : 0.8; if (e.sh <= 0) this.unshell(e); if (dmg <= 0) return; }
       const real = Math.min(dmg, e.hp);
       e.hp -= dmg; tally.dealt += real;
-      if (!quiet) { e.hit = 1; this.emit('hit', { x: e.x, y: e.y - e.r, n: dmg, strong }); }
+      if (!quiet) { e.hit = 1; this.emit('hit', { x: e.x, y: e.y - e.r, n: dmg, strong, armor: !!(t && e.def.armor && t.def.type === 'rapide') }); }
       if (e.hp <= 0) this.kill(e, t);
     }
     /** A shield or a shell gives way; a shelled enemy shows its other element. */
@@ -305,7 +309,7 @@
       this.emit('kill', { x: e.x, y: e.y, gain, el: e.el, r: e.r, gold: e.gold });
     }
     blast(x, y, r, dmg, t) {
-      for (const e of [...this.enemies]) if (!e.dead && Math.hypot(e.x - x, e.y - y) < r + e.r * 0.5) this.impact(e, dmg, t);
+      for (const e of [...this.enemies]) if (!e.dead && !(e.def.fly && t.def.type === 'zone') && Math.hypot(e.x - x, e.y - y) < r + e.r * 0.5) this.impact(e, dmg, t);
       this.emit('blast', { x, y, r, el: t.def.contre, tower: t.k });
     }
 
@@ -340,7 +344,7 @@
       if (e.def.reshield && e.sh <= 0) { e.re = (e.re ?? e.def.reshield) - dt; if (e.re <= 0) { e.re = e.def.reshield; e.sh = e.shMax * 0.6; } }
       if (e.def.phases) { const n = e.def.phases, el = n[Math.min(n.length - 1, Math.floor((1 - e.hp / e.max) * n.length))]; if (el !== e.el) { e.el = el; this.emit('phase', { x: e.x, y: e.y - 20, el }); } }
       e.d += this.speedOf(e) * dt; this.place(e);
-      if (e.d >= this.roads[e.road].len) { e.dead = true; this.lives -= e.def.lives; this.leaks[e.el] = (this.leaks[e.el] || 0) + e.def.lives; this.emit('leak', { x: e.x, y: e.y, n: e.def.lives }); }
+      if (e.d >= this.way(e).len) { e.dead = true; this.lives -= e.def.lives; this.leaks[e.el] = (this.leaks[e.el] || 0) + e.def.lives; this.emit('leak', { x: e.x, y: e.y, n: e.def.lives }); }
     }
     near(x, y, r, seen) { let b = null, m = r; for (const e of this.enemies) if (!e.dead && !seen.includes(e)) { const q = Math.hypot(e.x - x, e.y - y); if (q < m) { m = q; b = e; } } return b; }
     strike(s) { // a rapid shot arrives
@@ -350,10 +354,10 @@
     land(s) { // an area shot lands
       this.blast(s.tx, s.ty, s.splash, s.dmg, s.t);
       if (s.t.s.pool) this.pools.push({ x: s.tx, y: s.ty, r: s.splash * 0.85, left: s.t.s.pool, tick: 0, dmg: s.dmg * 0.22, t: s.t });
-      if (s.t.s.bounce) { const seen = this.enemies.filter(e => Math.hypot(e.x - s.tx, e.y - s.ty) < s.splash); let x = s.tx, y = s.ty; for (let i = 0; i < s.t.s.bounce; i++) { const n = this.near(x, y, 170, seen); if (!n) break; seen.push(n); this.emit('arc', { x, y, x2: n.x, y2: n.y }); this.impact(n, s.dmg * 0.75, s.t); x = n.x; y = n.y; } }
+      if (s.t.s.bounce) { const seen = this.enemies.filter(e => e.def.fly || Math.hypot(e.x - s.tx, e.y - s.ty) < s.splash); let x = s.tx, y = s.ty; for (let i = 0; i < s.t.s.bounce; i++) { const n = this.near(x, y, 170, seen); if (!n) break; seen.push(n); this.emit('arc', { x, y, x2: n.x, y2: n.y }); this.impact(n, s.dmg * 0.75, s.t); x = n.x; y = n.y; } }
     }
     movePools(dt) {
-      for (const p of this.pools) { p.left -= dt; p.tick -= dt; if (p.tick <= 0) { p.tick = 0.4; for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < p.r) this.damage(e, p.dmg, p.t); } }
+      for (const p of this.pools) { p.left -= dt; p.tick -= dt; if (p.tick <= 0) { p.tick = 0.4; for (const e of this.enemies) if (!e.dead && !e.def.fly && Math.hypot(e.x - p.x, e.y - p.y) < p.r) this.damage(e, p.dmg, p.t); } }
       this.pools = this.pools.filter(p => p.left > 0);
     }
     moveShots(dt) {
@@ -363,7 +367,7 @@
           s.x = s.x0 + (s.tx - s.x0) * f; s.y = s.y0 + (s.ty - s.y0) * f - Math.sin(f * Math.PI) * 110;
           if (f >= 1) { s.dead = true; this.land(s); }
         } else {
-          if (!s.e.dead) { s.tx = s.e.x; s.ty = s.e.y - s.e.r * 0.4; }
+          if (!s.e.dead) { s.tx = s.e.x; s.ty = s.e.y - (s.e.def.fly ? TD.SKY : s.e.r * 0.4); }
           const dx = s.tx - s.x, dy = s.ty - s.y, dd = Math.hypot(dx, dy), go = s.t.def.speed * dt;
           if (dd <= go + 4) { s.dead = true; if (!s.e.dead) this.strike(s); }
           else { s.x += dx / dd * go; s.y += dy / dd * go; }

@@ -15,22 +15,30 @@
   // hp, speed (units/s), reward (coins), lives lost on a leak, r (radius)
   TD.ENEMIES = {
     braisillon: { nom: 'Braisillon', el: 'feu', hp: 20, speed: 92, reward: 5, lives: 1, r: 17, rage: { under: 0.5, x: 1.45 }, txt: "S'emballe quand il est blessé" },
-    golem: { nom: 'Golem de magma', el: 'feu', hp: 190, speed: 40, reward: 22, lives: 5, r: 32, split: { k: 'braisillon', n: 3 }, txt: "Se brise en 3 Braisillons" },
+    golem: { nom: 'Golem de magma', el: 'feu', hp: 190, speed: 40, reward: 22, lives: 5, r: 32, split: { k: 'braisillon', n: 3 }, armor: true, txt: 'Blindé, se brise en 3 Braisillons' },
     givrelin: { nom: 'Givrelin', el: 'glace', hp: 28, speed: 74, reward: 6, lives: 1, r: 18, dash: { every: 3.2, for: 0.9, x: 2.3 }, txt: "Fait de longues glissades" },
-    mammouth: { nom: 'Mammouth de givre', el: 'glace', hp: 230, speed: 42, reward: 24, lives: 5, r: 34, shield: 0.35, txt: "Sa glace encaisse d'abord" },
+    mammouth: { nom: 'Mammouth de givre', el: 'glace', hp: 230, speed: 42, reward: 24, lives: 5, r: 34, shield: 0.35, armor: true, txt: "Blindé, sa glace encaisse d'abord" },
     sylphe: { nom: 'Sylphe', el: 'vent', hp: 24, speed: 98, reward: 6, lives: 1, r: 17, dodge: 0.35, txt: "Esquive des tirs rapides" },
-    djinn: { nom: 'Djinn cyclone', el: 'vent', hp: 170, speed: 48, reward: 24, lives: 5, r: 30, heal: { every: 2.5, r: 130, part: 0.09, x: 1.3, for: 1.2 }, txt: "Soigne et pousse ses alliés" },
+    djinn: { nom: 'Djinn cyclone', el: 'vent', hp: 170, speed: 48, reward: 24, lives: 5, r: 30, heal: { every: 2.5, r: 130, part: 0.09, x: 1.3, for: 1.2 }, armor: true, txt: 'Blindé, soigne et pousse ses alliés' },
     etincelle: { nom: 'Étincelle', el: 'foudre', hp: 26, speed: 78, reward: 6, lives: 1, r: 16, blink: { every: 2.4, d: 85 }, txt: "Se téléporte par petits bonds" },
-    titan: { nom: "Titan d'orage", el: 'foudre', hp: 260, speed: 36, reward: 28, lives: 6, r: 35, shock: { every: 5, r: 210, for: 2.4 }, txt: "Paralyse la tour la plus proche" },
+    titan: { nom: "Titan d'orage", el: 'foudre', hp: 260, speed: 36, reward: 28, lives: 6, r: 35, shock: { every: 5, r: 210, for: 2.4 }, armor: true, txt: 'Blindé, paralyse la tour la plus proche' },
     // Two elements: a shell of one (share of health) over a body of the other; bare, it runs. bare: speed multiplier then.
     pagure: { nom: 'Pagure givré', el: 'feu', hp: 120, speed: 46, reward: 24, lives: 4, r: 28, shell: { el: 'glace', part: 0.9 }, bare: 1.45, txt: 'Coque de glace, corps de feu' },
     carabe: { nom: "Carabe d'orage", el: 'vent', hp: 110, speed: 54, reward: 24, lives: 4, r: 28, shell: { el: 'foudre', part: 0.9 }, bare: 1.45, txt: 'Coque de foudre, corps de vent' },
-    // Bosses. rebirth: comes back once with that share of health. phases: changes element as it weakens.
+    // Flyers, one per element: straight from the gate to the crystal, out of reach of area towers.
+    raiefeu: { nom: 'Raie de braise', el: 'feu', hp: 30, speed: 56, reward: 13, lives: 2, r: 21, fly: true, txt: 'Vole au-dessus des tours de zone' },
+    raieglace: { nom: 'Raie de givre', el: 'glace', hp: 30, speed: 56, reward: 13, lives: 2, r: 21, fly: true, txt: 'Vole au-dessus des tours de zone' },
+    raievent: { nom: 'Raie des vents', el: 'vent', hp: 30, speed: 56, reward: 13, lives: 2, r: 21, fly: true, txt: 'Vole au-dessus des tours de zone' },
+    raiefoudre: { nom: "Raie d'orage", el: 'foudre', hp: 30, speed: 56, reward: 13, lives: 2, r: 21, fly: true, txt: 'Vole au-dessus des tours de zone' },
+    // armor: rapid shots lose the share CONFIG.armor on them; area shots do not.
+  // Bosses. rebirth: comes back once with that share of health. phases: changes element as it weakens.
     phenix: { nom: 'Phénix de cendre', el: 'feu', hp: 760, speed: 34, reward: 180, lives: 15, r: 46, boss: true, rebirth: 0.5, split: { k: 'braisillon', n: 6 }, txt: 'Renaît une fois de ses cendres' },
     leviathan: { nom: 'Léviathan de givre', el: 'glace', hp: 1050, speed: 29, reward: 260, lives: 20, r: 48, boss: true, shield: 0.3, reshield: 9, shock: { every: 6, r: 240, for: 2.6, n: 2 }, txt: 'Son bouclier repousse, il gèle deux tours' },
+    manta: { nom: 'Reine des raies', el: 'vent', hp: 480, speed: 30, reward: 260, lives: 15, r: 48, boss: true, fly: true, split: { k: 'raievent', n: 4 }, txt: 'Survole tout : seuls les tirs rapides la touchent' },
     avatar: { nom: 'Avatar des tempêtes', el: 'feu', hp: 1650, speed: 26, reward: 500, lives: 40, r: 50, boss: true, phases: ['feu', 'glace', 'vent', 'foudre'], heal: { every: 4, r: 200, part: 0.12, x: 1.3, for: 1.5 }, txt: "Change d'élément à chaque quart de vie" },
   };
-  TD.KINDS = Object.keys(TD.ENEMIES).filter(k => !TD.ENEMIES[k].boss && !TD.ENEMIES[k].shell); // the eight base kinds
+  TD.KINDS = Object.keys(TD.ENEMIES).filter(k => !TD.ENEMIES[k].boss && !TD.ENEMIES[k].shell && !TD.ENEMIES[k].fly); // the eight base kinds
+  TD.FLYERS = Object.keys(TD.ENEMIES).filter(k => TD.ENEMIES[k].fly && !TD.ENEMIES[k].boss); // in the order of the elements
   /** Every element an enemy shows during its life, first to last. */
   TD.elsOf = k => { const d = TD.ENEMIES[k]; return d.phases || (d.shell ? [d.shell.el, d.el] : [d.el]); };
   // Once a wave from the fourth on, one enemy comes golden: tougher, and it pays.
@@ -71,6 +79,7 @@
     'braise+gomme': { nom: 'Plasma', txt: 'Perce les boucliers, gros dégâts', c: '#ff8ad0', x: 2.2, pierce: true },
     'gomme+roc': { nom: 'Rebond', txt: 'Renvoie la cible en arrière', c: '#a0f0c0', x: 0.6, push: 60 },
   };
+  TD.SKY = 52;       // how high a flyer is drawn above the ground
   TD.TOWER_R = 27;   // footprint
   TD.PATH_HALF = 32; // half the road's width
 
@@ -83,14 +92,14 @@
   };
   TD.MAPS = {
     prairie: {
-      nom: 'Prairie des Quatre Vents',
+      nom: 'Prairie des Quatre Vents', hp: 0.88, // the first map is the gentlest
       paths: [[[-60, 160], [280, 160], [280, 400], [120, 400], [120, 600], [520, 600], [520, 240], [760, 240], [760, 520], [1000, 520], [1000, 200], [1180, 200]]],
       // kind: arbres | rocher | eau
       rocks: [[400, 90, 44, 'arbres'], [640, 420, 46, 'eau'], [1130, 610, 60, 'arbres'], [880, 90, 40, 'rocher'], [60, 270, 40, 'arbres'], [1160, 380, 36, 'rocher'], [650, 90, 38, 'arbres']],
       pads: [[420, 420, 'force'], [880, 330, 'vite'], [640, 330, 'portee']],
     },
     canyon: {
-      nom: 'Canyon Brûlant', theme: 'canyon', niveau: 2,
+      nom: 'Canyon Brûlant', hp: 0.92, theme: 'canyon', niveau: 2,
       paths: [[[-60, 360], [200, 360], [200, 120], [600, 120], [600, 360], [400, 360], [400, 600], [840, 600], [840, 200], [1080, 200], [1080, 480], [1200, 480]]],
       rocks: [[90, 200, 44, 'arbres'], [400, 220, 34, 'rocher'], [720, 420, 40, 'arbres'], [960, 400, 42, 'eau'], [1180, 100, 46, 'arbres'], [1000, 660, 38, 'rocher'], [200, 520, 40, 'rocher']],
       pads: [[500, 240, 'force'], [960, 300, 'vite'], [300, 480, 'portee']],
@@ -108,13 +117,13 @@
       pads: [[520, 260, 'force'], [820, 280, 'vite'], [230, 230, 'portee']],
     },
     citadelle: {
-      nom: "Plateau de l'Orage", theme: 'orage', niveau: 4, money: 120,
+      nom: "Plateau de l'Orage", hp: 1, theme: 'orage', niveau: 4, money: 120,
       paths: [[[-60, 260], [160, 260], [160, 440], [340, 440], [340, 600], [1000, 600], [1000, 360], [1190, 360]], [[960, -60], [960, 140], [520, 140], [520, 340], [760, 340], [760, 600], [1000, 600], [1000, 360], [1190, 360]]],
       rocks: [[300, 110, 48, 'arbres'], [640, 240, 32, 'rocher'], [550, 480, 40, 'eau'], [1130, 160, 46, 'arbres'], [880, 460, 36, 'rocher'], [1150, 560, 40, 'arbres'], [90, 110, 38, 'rocher']],
       pads: [[640, 440, 'force'], [1100, 480, 'vite'], [250, 340, 'portee']],
     },
     volcan: {
-      nom: 'Cœur du Volcan', theme: 'volcan', money: 140,
+      nom: 'Cœur du Volcan', hp: 1.07, theme: 'volcan', money: 140,
       paths: [[[-60, 200], [300, 200], [300, 480], [620, 480], [620, 200], [940, 200], [940, 420], [1180, 420]], [[1060, 780], [1060, 600], [440, 600], [440, 330], [780, 330], [780, 200], [940, 200], [940, 420], [1180, 420]]],
       rocks: [[130, 380, 50, 'eau'], [1160, 180, 46, 'arbres'], [860, 480, 30, 'rocher'], [500, 90, 40, 'eau'], [1190, 620, 40, 'rocher'], [180, 570, 38, 'arbres'], [130, 80, 38, 'arbres']],
       pads: [[700, 400, 'force'], [860, 300, 'vite'], [220, 330, 'portee']],
@@ -142,15 +151,15 @@
   TD.DIFFS = {
     facile: { nom: 'Facile', hp: 0.72, lives: 100, stars: 1 },
     normal: { nom: 'Normal', hp: 1, lives: 60, stars: 2 },
-    difficile: { nom: 'Difficile', hp: 1.1, lives: 30, stars: 3 },
+    difficile: { nom: 'Difficile', hp: 1, lives: 30, stars: 3 },
     cauchemar: { nom: 'Cauchemar', hp: 1.4, lives: 20, stars: 3, crown: true }, // opens on a map once it is won on Difficile
   };
 
   // Rules of the daily challenge: one that hurts, one that spices. Read by Sim through its mods.
   TD.MODS = {
     presses: { nom: 'Pressés', txt: 'Ennemis 20 % plus rapides', dur: true, speed: 1.2 },
-    blindes: { nom: 'Blindés', txt: 'Les petits ennemis ont un bouclier', dur: true, shield: 0.35 },
-    fragile: { nom: 'Cristal fragile', txt: '12 vies seulement', dur: true, lives: 12 },
+    blindes: { nom: 'Boucliers', txt: 'Les petits ennemis ont un bouclier', dur: true, shield: 0.35 },
+    fragile: { nom: 'Cristal fragile', txt: '20 vies seulement', dur: true, lives: 20 },
     orage: { nom: 'Orage', txt: 'La foudre paralyse une tour toutes les 8 s', dur: true, bolt: 8 },
     embargo: { nom: 'Embargo', txt: 'Les tours de zone coûtent 40 % plus cher', dur: true, zone: 1.4 },
     ruee: { nom: "Ruée vers l'or", txt: 'Quatre ennemis dorés par vague', gold: 4 },
@@ -173,29 +182,29 @@
     [['givrelin', 15, 0.75, 0]],
     [['golem', 2, 4, 0], ['braisillon', 12, 0.6, 3]],
     [['sylphe', 14, 0.8, 0]],
-    [['givrelin', 14, 0.6, 0], ['sylphe', 9, 0.8, 5]],
+    [['givrelin', 14, 0.6, 0], ['raieglace', 4, 1.8, 5]],
     [['etincelle', 16, 0.7, 0]],
     [['mammouth', 3, 3.5, 0], ['givrelin', 12, 0.6, 3]],
     [['phenix', 1, 1, 0], ['golem', 2, 4, 5], ['braisillon', 14, 0.5, 8]],
-    [['djinn', 3, 3.5, 0], ['sylphe', 16, 0.55, 2]],
-    [['etincelle', 18, 0.55, 0], ['braisillon', 16, 0.5, 5]],
+    [['djinn', 3, 3.5, 0], ['sylphe', 10, 0.55, 2], ['raievent', 5, 1.5, 7]],
+    [['etincelle', 18, 0.55, 0], ['raiefeu', 6, 1.4, 5]],
     [['titan', 2, 5, 0], ['etincelle', 14, 0.6, 2]],
     [['pagure', 5, 2.6, 0], ['sylphe', 18, 0.5, 5]],
     [['braisillon', 10, 0.5, 0], ['givrelin', 10, 0.5, 4], ['sylphe', 10, 0.5, 8], ['etincelle', 10, 0.5, 12]],
     [['carabe', 6, 2.2, 0], ['djinn', 3, 3, 5], ['golem', 3, 3, 6]],
-    [['etincelle', 34, 0.35, 0]],
+    [['etincelle', 24, 0.4, 0], ['raiefoudre', 8, 1.1, 5]],
     [['givrelin', 28, 0.4, 0], ['mammouth', 5, 2.4, 6]],
     [['titan', 4, 3.4, 0], ['pagure', 6, 2, 6]],
     [['leviathan', 1, 1, 0], ['mammouth', 4, 3.5, 4], ['givrelin', 18, 0.45, 8]],
-    [['sylphe', 38, 0.32, 0], ['djinn', 5, 2.5, 4]],
+    [['sylphe', 28, 0.35, 0], ['djinn', 4, 2.8, 4], ['raievent', 9, 1, 8]],
     [['golem', 8, 1.8, 0], ['pagure', 7, 1.8, 3], ['braisillon', 24, 0.35, 6]],
-    [['mammouth', 8, 2, 0], ['titan', 4, 3, 5]],
+    [['mammouth', 7, 2.2, 0], ['titan', 3, 3, 5], ['raieglace', 10, 0.9, 8]],
     [['braisillon', 40, 0.28, 0], ['etincelle', 28, 0.35, 5]],
-    [['djinn', 6, 2, 0], ['carabe', 9, 1.5, 3], ['sylphe', 28, 0.3, 4]],
-    [['titan', 9, 2.2, 0], ['etincelle', 24, 0.35, 6]],
+    [['manta', 1, 1, 0], ['djinn', 5, 2.2, 3], ['carabe', 6, 2, 8], ['sylphe', 20, 0.4, 6]],
+    [['titan', 8, 2.3, 0], ['raiefoudre', 12, 0.8, 6]],
     [['mammouth', 9, 1.8, 0], ['pagure', 10, 1.5, 4], ['golem', 5, 2.4, 6]],
     [['golem', 5, 2, 0], ['mammouth', 5, 2, 3], ['djinn', 5, 2, 6], ['titan', 5, 2, 9], ['carabe', 6, 1.6, 12]],
-    [['braisillon', 26, 0.3, 0], ['givrelin', 26, 0.3, 4], ['sylphe', 26, 0.3, 8], ['etincelle', 26, 0.3, 12]],
+    [['braisillon', 26, 0.3, 0], ['givrelin', 26, 0.3, 4], ['sylphe', 26, 0.3, 8], ['etincelle', 26, 0.3, 12], ...['raiefeu', 'raieglace', 'raievent', 'raiefoudre'].map((k, i) => [k, 4, 0.9, 6 + i * 4])],
     [['avatar', 1, 1, 0], ['titan', 3, 4, 4], ['golem', 4, 3, 8], ['mammouth', 3, 4, 12], ['djinn', 3, 4, 16]],
   ];
 })(globalThis);

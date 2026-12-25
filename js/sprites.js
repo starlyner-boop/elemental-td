@@ -146,6 +146,15 @@
       return s.dots([[23, 11, 4, 2], [30, 11, 3, 2]], '#ffe95c').dots([[25, 16, 6, 1]], '#2c1a5c');
     },
   };
+  const ray = (ramp, spot) => f => { // a flying manta, wings beating, a long tail behind
+    const s = new Px(48, 32), u = [0, 5, 10, 5][f];
+    s.line(1, 13 + u / 4, 14, 16, ramp, 2, 1).poly([[18, 15], [33, 13], [24, 1 + u], [16, 4 + u]], ramp, -0.15);
+    s.ell(26, 17, 13, 5.6, ramp, 0.12).poly([[14, 17], [35, 18], [23, 30 - u], [13, 27 - u]], ramp, 0.2);
+    s.dots([[19, 21 - u / 5, 2, 2], [24, 22 - u / 5, 2, 2], [21, 14, 2, 1], [26, 13, 2, 1]], spot);
+    s.ell(37, 16, 5.5, 4.6, ramp, 0.15).poly([[38, 13], [46, 10], [43, 15]], ramp, 0.3).poly([[38, 18], [46, 21], [41, 21]], ramp, 0.1);
+    return s.eyes(37, 13, 4);
+  };
+  Object.assign(E, { raiefeu: ray('feu', '#ffe070'), raieglace: ray('glace', '#ffffff'), raievent: ray('vent', '#ecfff4'), raiefoudre: ray('viol', '#ffe95c') });
   E.pagure = (f, st) => { // a hermit crab of embers; its house is a spiral of ice
     const s = new Px(44, 38), k = s4(f), y = 26;
     for (const [x, d] of [[12, k], [18, -k], [25, k], [31, -k]]) s.line(x, y + 5, x - 2 + d, y + 10, 'feu', 2, 2);
@@ -165,6 +174,7 @@
     return s.eyes(36, 18, 4);
   };
   // ---- Bosses
+  E.manta = f => ({ canvas: w => { const s = E.raievent(f).canvas(w), c = document.createElement('canvas'); c.width = s.width * 2; c.height = s.height * 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s, 0, 0, c.width, c.height); return c; } });
   E.phenix = f => { // a great bird of ash and fire, wings spread
     const s = new Px(74, 58), u = [0, 5, 10, 5][f];
     s.poly([[32, 40], [22, 57], [30, 52], [36, 58], [41, 51], [50, 56], [44, 40]], 'or', 0.05);

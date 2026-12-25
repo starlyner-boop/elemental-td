@@ -7,6 +7,8 @@ body { font: var(--f)/1.25 Pixel, monospace; color: var(--ink); user-select: non
 #app { position: fixed; inset: 0; display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #stage { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; container-type: size; }
 #game { image-rendering: pixelated; touch-action: none; width: min(100cqw, 177.78cqh); aspect-ratio: 16/9; display: block; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: none; image-rendering: pixelated; }
+body.d3 #gl { display: block; } body.d3 #game { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
 /* interface boxes: white paper, stepped blue border */
 .box, button, #hud, #info { background: var(--paper); border: 2px solid var(--edge); box-shadow: inset 0 0 0 2px var(--edge2); border-radius: 5px; }
 button { font: inherit; color: var(--ink); padding: 4px 6px; min-height: 40px; cursor: pointer; touch-action: manipulation; }
@@ -101,3 +103,18 @@ canvas.ic { image-rendering: pixelated; vertical-align: middle; pointer-events: 
 @media (max-height: 480px) { #screen .box { padding: 8px 14px; } #screen button { min-height: 44px; margin: 3px; } #screen p { margin: 3px 0; } #screen h2 { margin-bottom: 5px; font-size: calc(var(--f) * 1.6); } }
 #screen .wide .row { max-width: none; justify-content: center; } #screen .wide .row button { width: auto; flex: 0 1 auto; min-width: 6.5em; padding: 4px 10px; white-space: nowrap; }
 #screen:has(.win) { background: rgba(16, 28, 52, .22); }
+@media (min-aspect-ratio: 155/100) { #dex { grid-template-columns: repeat(8, 1fr); gap: 4px; } }
+@media (max-height: 480px) { #dex canvas.ic:first-child { max-height: 44px; object-fit: contain; } #dex p { margin: 1px 0; } }
+#screen .wide > button { position: sticky; bottom: 0; }
+@media (max-height: 380px) { #dex p { font-size: calc(var(--f) * .8); line-height: 1; } #screen .wide { padding: 6px 10px; } #dex canvas.ic:first-child { max-height: 36px; } #reac div { padding-top: 2px; padding-bottom: 2px; } }
+
+/* the 3D game: menus over a living world, wide bars when a boss comes in */
+body.home #panel, body.home #spells, body.home #boss, body.home #foe { display: none; } body.home.d3 #screen { background: linear-gradient(rgba(16,28,52,.05), rgba(16,28,52,.5)); }
+body.d3 #screen .menu { background: none; border: 0; box-shadow: none; max-width: 760px; color: #fff; text-shadow: 1px 1px #1c2c4c, -1px 1px #1c2c4c, 1px -1px #1c2c4c, -1px -1px #1c2c4c; } body.d3 .menu button { text-shadow: none; min-width: 9.5em; } body.d3 #logo { margin-bottom: 22px; animation: float 4s ease-in-out infinite; } body.d3 .menu .go { font-size: calc(var(--f) * 1.35); min-width: 13em; min-height: 58px; }
+@keyframes float { 50% { transform: translateY(-6px); } }
+#stage::before, #stage::after { content: ''; position: absolute; left: 0; right: 0; height: 0; background: #0c1220; transition: height .35s; pointer-events: none; z-index: 1; } #stage::before { top: 0; } #stage::after { bottom: 0; } #stage.cine::before, #stage.cine::after { height: 11%; }
+#stage.cine #banner.on { animation: boss 2.6s both; font-size: calc(var(--f) * 3); top: 60%; } #banner { z-index: 1; } #stage.cine #tip, #stage.cine #boss, #stage.cine #foe, #stage.cine #spells { opacity: 0; }
+@keyframes boss { 0% { transform: scale(2.2); opacity: 0; } 14% { transform: scale(1); opacity: 1; } 82% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+@media (max-height: 480px) { body.d3 #logo { margin-bottom: 10px; } body.d3 .menu .go { min-height: 50px; } }
+@media (prefers-reduced-motion: reduce) { body.d3 #logo { animation: none; } #stage.cine #banner.on { animation-timing-function: step-end; } }
+body.home.d3 #stage { flex: 1; width: auto; aspect-ratio: auto; max-height: none; }

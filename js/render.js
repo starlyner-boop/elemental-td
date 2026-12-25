@@ -104,6 +104,15 @@
         for (let i = -3; i <= 3; i++) { const q = (3 - Math.abs(i)) * s; g.fillStyle = 'rgba(255,255,255,.62)'; h ? g.fillRect(x + q, y + i, 2, 1) : g.fillRect(x + i, y + q, 1, 2); }
       }
     }
+    /** The flyers' way: a dotted line with wings, shown while some are coming. */
+    skyway(sim) {
+      const def = sim.active ? null : sim.waveDef(sim.wave + 1), on = def ? def.some(q => TD.ENEMIES[q[0]].fly) : sim.queue.some(q => TD.ENEMIES[q.k].fly) || sim.enemies.some(e => e.def.fly);
+      if (!on || sim.over) return; const g = this.g;
+      for (const r of new Set(sim.air)) {
+        for (let d = (this.t * 26) % 26; d < r.len - 50; d += 26) { const p = r.at(d); g.fillStyle = 'rgba(32,48,80,.45)'; g.fillRect(Math.round(p.x * K) - 1, Math.round(p.y * K), 4, 2); g.fillStyle = '#ffffff'; g.fillRect(Math.round(p.x * K) - 1, Math.round(p.y * K) - 1, 4, 2); }
+        for (let d = 160 + (this.t * 26) % 312; d < r.len - 80; d += 312) { const p = r.at(d), x = Math.round(p.x * K), y = Math.round(p.y * K) - 1; for (const [a, b, w] of [[-7, -4, 4], [-4, -2, 3], [-1, 0, 3], [2, -2, 3], [4, -4, 4]]) { g.fillStyle = '#203050'; g.fillRect(x + a - 1, y + b - 1, w + 2, 4); } for (const [a, b, w] of [[-7, -4, 4], [-4, -2, 3], [-1, 0, 3], [2, -2, 3], [4, -4, 4]]) { g.fillStyle = '#ffffff'; g.fillRect(x + a, y + b, w, 2); } }
+      }
+    }
     shadow(g, x, y, rx, ry) {
       g.fillStyle = 'rgba(24,48,40,.3)';
       for (let j = -Math.floor(ry); j <= ry; j++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.5)) ** 2))); g.fillRect(Math.round(x) - w, Math.round(y) + j, w * 2, 1); }
@@ -154,10 +163,11 @@
       g.drawImage(this.ground, 0, 0);
       for (const [x, y, i] of this.glints) { const f = (this.t * 0.7 + i * 0.37) % 1.6; if (f < 0.6 && sim.map.theme !== 'canyon' && sim.map.theme !== 'volcan') { g.fillStyle = '#ffffff'; const w = f < 0.2 || f > 0.4 ? 2 : 4; g.fillRect(Math.round(x - w / 2), Math.round(y), w, 1); } }
       if (!sim.active && !sim.over) this.arrows(sim);
+      this.skyway(sim);
       const list = [];
       for (const r of new Set(sim.roads.map(r => r.pts[r.pts.length - 1].join()))) { const [x, y] = r.split(',').map(Number); list.push({ y: y + 20, d: () => this.crystal(x * K, y * K, sim) }); }
       for (const t of sim.towers) list.push({ y: t.y, d: () => this.tower(t, ui.sel === t, sim) });
-      for (const e of sim.enemies) list.push({ y: e.y, d: () => this.enemy(e, sim) });
+      for (const e of sim.enemies) list.push({ y: e.y + (e.def.fly ? 1000 : 0), d: () => this.enemy(e, sim) });
       for (const p of sim.pools) { const R = p.r * K, a = Math.min(1, p.left); for (let j = -Math.floor(R * 0.75); j <= R * 0.75; j++) { const w = Math.round(R * Math.sqrt(1 - (j / (R * 0.78)) ** 2)); g.globalAlpha = 0.75 * a; g.fillStyle = Math.abs(j) > R * 0.6 ? '#cc3c1c' : (j + Math.floor(this.t * 6)) % 5 ? '#f0702a' : '#ffa03c'; g.fillRect(Math.round(p.x * K) - w, Math.round(p.y * K) + j, w * 2, 1); } g.globalAlpha = 1; }
       if (this.under) this.under(sim, ui);
       if (ui.sel) this.ring(ui.sel.x * K, ui.sel.y * K, ui.sel.s.range * K, '#ffffff', 'rgba(255,255,255,.16)');
@@ -195,7 +205,7 @@
     }
     enemy(e, sim) {
       const g = this.g, def = e.def, fast = def.speed > 60 ? 9 : 5, s = TD.enemySprite(e.k, Math.floor((sim.t - e.born) * fast) % 4, e.hit > 0.55 && !def.boss, def.phases ? e.el : def.shell ? (e.sh > 0 ? 'coque' : 'nu') : undefined);
-      const fly = (def.el === 'vent' && !(e.sh > 0 && def.shell)) || e.k === 'phenix' ? 6 + Math.round(Math.sin((sim.t - e.born) * 5) * 1.5) : 0, x = Math.round(e.x * K), y = Math.round(e.y * K) + 5;
+      const fly = def.fly ? 14 + Math.round(Math.sin((sim.t - e.born) * 3) * 2) : (def.el === 'vent' && !(e.sh > 0 && def.shell)) || e.k === 'phenix' ? 6 + Math.round(Math.sin((sim.t - e.born) * 5) * 1.5) : 0, x = Math.round(e.x * K), y = Math.round(e.y * K) + 5;
       this.shadow(g, x, y - 1, s.width * (fly ? 0.26 : 0.36), s.width > 30 ? 4 : 2);
       g.save(); g.translate(x, y - fly); if (e.flip < 0) g.scale(-1, 1); g.drawImage(s, -(s.width >> 1), -s.height); g.restore();
       if (this.enemyExtra) this.enemyExtra(e, x, y - fly, s, sim);

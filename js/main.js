@@ -6,8 +6,14 @@ const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value });
 const STEP = 1 / 60;
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
 const $ = id => document.getElementById(id), events = [];
-const view = new TD.View($('game')), hit = new Set(), down = new Set();
+const view = makeView(), hit = new Set(), down = new Set();
 const ui = { place: null, ghost: null, sel: null };
+/** The 3D view, or the flat one on a device without WebGL2, when the player asked for it, or with ?view=2d. */
+function makeView() {
+  let want = params.get('view'); try { want = want || JSON.parse(localStorage.getItem('elemental-td-1')).set.image; } catch { /* first visit */ }
+  if (want !== '2d') try { const v = new TD.View3D($('gl'), $('game'), $('stage')); document.body.classList.add('d3'); v.resize(); TD.towerSprite = (k, f, lvl, spec) => v.towerPic(k, lvl, spec); TD.enemySprite = (k, f, w, st) => v.foePic(k, st); let lvl = 0; try { lvl = JSON.parse(localStorage.getItem('elemental-td-1')).set.level || 0; } catch { /* first visit */ } v.setLevel(want === 'legere' ? 2 : lvl); return v; } catch (e) { console.warn('2D:', e.message); }
+  return new TD.View($('game'));
+}
 let sim, scene, speed = 1, auto = false, autoT = 0, mapId = 'prairie', diffId = 'normal', day = null;
 
 // ---- What stays between games, on the device only
@@ -36,7 +42,7 @@ addEventListener('tune', () => { snd.apply(); if (sim) sim.refresh(); });
 function buzz(ms) { if (store.set.vibre && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(ms); }
 
 // ---- Small helpers
-function icon(cv, h, cls = 'ic') { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.className = cls; if (h) c.style.height = h + 'px'; return c; }
+function icon(cv, h, cls = 'ic') { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); c.className = cls; if (h) { c.style.height = h + 'px'; if (h * devicePixelRatio < cv.height * 0.95) c.style.imageRendering = 'auto'; } return c; }
 function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; }
 const ICONS = {
   crown: () => new TD.Px(16, 15).poly([[1, 12], [1, 3], [5, 7], [8, 1], [11, 7], [15, 3], [15, 12]], 'or', 0.1).cyl(1, 11, 14, 3, 'or').dots([[7, 12, 2, 1]], '#e04848').canvas(),
@@ -102,12 +108,12 @@ function buildSpells() {
     });
   }
 }
-function placeSpells() { const m = $('game').getBoundingClientRect(), s = $('stage').getBoundingClientRect(), h = innerWidth >= 1000 && innerHeight >= 700 ? 60 : 46; $('spells').style.left = m.left - s.left + 5 + 'px'; $('spells').style.top = Math.min(m.bottom - s.top - h - 4, s.height - h - 2) + 'px'; }
+function placeSpells() { if (view.three) { const h = innerWidth >= 1000 && innerHeight >= 700 ? 60 : 46; if (!view.cam) view.cam = view.pose({}, 0, sim); const p = view.rest(162, 680), w = h * 3 + 10; $('spells').style.left = Math.max(4, p[0] - w / 2) + 'px'; $('spells').style.top = Math.min(p[1] - h / 2, $('stage').clientHeight - h - 4) + 'px'; return; } const m = $('game').getBoundingClientRect(), s = $('stage').getBoundingClientRect(), h = innerWidth >= 1000 && innerHeight >= 700 ? 60 : 46; $('spells').style.left = m.left - s.left + 5 + 'px'; $('spells').style.top = Math.min(m.bottom - s.top - h - 4, s.height - h - 2) + 'px'; }
 addEventListener('resize', placeSpells);
 function endAim() { ui.spell = ui.aim = null; spellBtns.meteore.classList.remove('on'); }
 
 // ---- Touch: tap a card then the map, or drag the card onto the map
-const toMap = (cx, cy) => { const r = $('game').getBoundingClientRect(); return { x: (cx - r.left) / r.width * 1280, y: (cy - r.top) / r.height * 720, in: cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom }; };
+const toMap = (cx, cy) => { const r = $('game').getBoundingClientRect(); if (view.three) { const p = view.toMap(cx - r.left, cy - r.top); p.in = p.x >= -20 && p.x <= 1300 && p.y >= -20 && p.y <= 745 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; return p; } return { x: (cx - r.left) / r.width * 1280, y: (cy - r.top) / r.height * 720, in: cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom }; };
 const LIFT = 46; // while a finger drags, the tower floats above it so it stays visible
 let drag = null;
 function dragFrom(k, ev) {
@@ -127,7 +133,7 @@ $('game').addEventListener('pointerdown', ev => {
   if (ui.place || ui.spell) { drag = { x: ev.clientX, y: ev.clientY, moved: false, touch: ev.pointerType !== 'mouse' }; ghostAt(ev.clientX, ev.clientY); return; }
   const p = toMap(ev.clientX, ev.clientY); let best = null, bd = 52;
   for (const t of sim.towers) { const d = Math.hypot(t.x - p.x, t.y - 20 - p.y); if (d < bd) { bd = d; best = t; } }
-  if (!best) { let e = null, ed = 44; for (const o of sim.enemies) { const d = Math.hypot(o.x - p.x, o.y - o.r * 0.6 - p.y) - o.r * 0.6; if (d < ed) { ed = d; e = o; } } if (e) foeSheet(e.k); }
+  if (!best) { let e = null, ed = 44; for (const o of sim.enemies) { const d = Math.hypot(o.x - p.x, o.y - (o.def.fly ? TD.SKY : o.r * 0.6) - p.y) - o.r * 0.6; if (d < ed) { ed = d; e = o; } } if (e) foeSheet(e.k); }
   ui.sel = best === ui.sel ? null : best; showInfo();
 });
 addEventListener('pointermove', ev => {
@@ -183,12 +189,12 @@ const seen = new Set(store.seen); let foeT = 0;
 function replay(n, cls) { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); }
 function announce(n) {
   const boss = sim.waveDef(n).map(g => g[0]).find(q => TD.ENEMIES[q].boss);
-  $('banner').textContent = boss ? TD.ENEMIES[boss].nom + ' !' : 'Vague ' + n; if (boss) snd.on({ k: 'boss' });
+  $('banner').textContent = boss ? TD.ENEMIES[boss].nom : 'Vague ' + n; $('banner').style.color = boss ? TD.ELEMENTS[TD.ENEMIES[boss].el].l : ''; if (!boss) replay($('banner'), 'on');
   const k = [...new Set(sim.waveDef(n).map(g => g[0]))].find(q => !seen.has(q)); if (k) { seen.add(k); store.seen = [...seen]; foeSheet(k); }
 }
 function foeSheet(k) {
   const d = TD.ENEMIES[k], vs = el('span', { className: 'vs', textContent: d.phases ? 'Il te faudra les quatre réponses' : d.shell ? 'Coque' : 'Réponds avec' });
-  const rep = e => { for (const q in TD.TOWERS) if (TD.TOWERS[q].contre === e) vs.append(icon(TD.towerSprite(q, 0, 1), 36)); };
+  const rep = e => { for (const q in TD.TOWERS) if (TD.TOWERS[q].contre === e && !(d.fly && TD.TOWERS[q].type === 'zone')) vs.append(icon(TD.towerSprite(q, 0, 1), 36)); };
   if (d.shell) { rep(d.shell.el); vs.append(' puis'); } if (!d.phases) rep(d.el);
   $('foe').replaceChildren(icon(TD.enemySprite(k, 0), Math.min(64, TD.enemySprite(k, 0).height * 1.8)), el('div', {}, el('p', {}, el('b', { textContent: d.nom }), ...(d.phases ? [] : TD.elsOf(k)).flatMap(e => [' ', icon(TD.elementSprite(e), 16)])), d.txt ? el('p', { textContent: d.txt }) : null, vs));
   $('foe').classList.add('on'); foeT = 7;
@@ -197,7 +203,7 @@ $('foe').onclick = () => { $('foe').classList.remove('on'); foeT = 0; };
 
 // ---- First game: five steps, each waits for the player to do the thing
 const center = n => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.3]; };
-const onMap = (x, y) => { const r = $('game').getBoundingClientRect(); return [r.x + x / 1280 * r.width, r.y + y / 720 * r.height]; };
+const onMap = (x, y) => { const r = $('game').getBoundingClientRect(); if (view.three) { const p = view.toScreen(x, y); return [r.x + p[0], r.y + p[1]]; } return [r.x + x / 1280 * r.width, r.y + y / 720 * r.height]; };
 const TUTO = [
   { txt: 'Glisse la Lance à eau sur ce socle, près du chemin', at: () => ui.place ? onMap(420, 420) : center(cards.lance), done: () => sim.towers.length > 0 },
   { txt: 'Des Braisillons de Feu arrivent. Lance la vague !', at: () => center($('b-next')), done: () => sim.wave > 0 },
@@ -223,7 +229,7 @@ function recap() {
 }
 
 // ---- HUD: rewritten only when a number changes
-let hudKey = '';
+let hudKey = '', bossSeen = 0;
 function hud() {
   const key = [sim.lives, sim.money, sim.wave, sim.active, sim.canCall(), speed, scene, ui.sel ? ui.sel.kills : ''].join();
   if (key === hudKey) return; hudKey = key;
@@ -250,18 +256,29 @@ $('b-pause').onclick = () => { startAudio(); if (scene === 'play') go('pause'); 
 
 // ---- Screens
 function go(s) {
-  scene = s; if (s === 'title') { back = 'title'; day = null; } const box = $('screen'); box.className = s === 'play' || s === 'figures' ? '' : 'on'; box.replaceChildren(); choose(null);
+  const show = !!view.three && !(['play', 'pause', 'over', 'results', 'figures'].includes(s) || (s === 'options' && back === 'pause')); // menus stand before a living world
+  if (show !== !!view.show) { view.show = show; if (show) newDemo(); else { view.setMap(sim); if (s === 'play') view.fly(); } }
+  document.body.classList.toggle('home', show); if (s !== 'play' && s !== 'pause') $('stage').classList.remove('cine'); scene = s; if (view.three) view.dirty = true; if (s === 'title') { back = 'title'; day = null; } const box = $('screen'); box.className = s === 'play' || s === 'figures' ? '' : 'on'; box.replaceChildren(); choose(null);
   if (SCREENS[s]) box.append(SCREENS[s]());
 }
-let back = 'title';
+let back = 'title', demo = null;
+/** The little world behind the menus: towers already up, waves without end. */
+function newDemo() {
+  const ids = Object.keys(TD.MAPS).filter(open), id = ids[Math.floor(Math.random() * ids.length)]; demo = new TD.Sim({ map: id, fx: true, endless: true, seed: 1 + Math.floor(Math.random() * 999) }); demo.wave = 4 + Math.floor(Math.random() * 12);
+  const kinds = Object.keys(TD.TOWERS).sort(() => Math.random() - 0.5), r = demo.roads[0]; let i = 0;
+  for (let d = 240; d < r.len && i < 11; d += 170) { const p = r.at(d); for (const [a, b] of [[0, 64], [64, 0], [0, -64], [-64, 0]]) if (!demo.canPlace(p.x + a, p.y + b)) { demo.money = 1e6; const t = demo.build(kinds[i++ % 8], p.x + a, p.y + b); while (t.lvl < 3) demo.upgrade(t); if (i % 2) demo.upgrade(t, i % 4 > 1 ? 1 : 0); break; } }
+  demo.fx.length = 0; view.setMap(demo); view.showDay = 0.1 + Math.random() * 0.9; demo.startWave();
+}
+function stepDemo() { demo.lives = demo.maxLives; if (!demo.active) demo.startWave(); demo.step(STEP); for (const ev of demo.fx) view.react(ev); demo.fx.length = 0; }
+const IMAGES = { auto: 'Auto', legere: 'Légère', '2d': 'Classique 2D' };
 function applySet() { snd.music = store.set.musique; snd.sfx = store.set.sons; auto = store.set.auto; speed = store.set.speed; view.symbols = store.set.symboles; view.still = !store.set.secousses; snd.apply(); }
 function resume() { const s = TD.Sim.restore(store.run, { fx: true }); if (!s) { store.run = null; persist(); go('title'); return; } mapId = s.mapId; diffId = s.diffId; day = s.day; newGame(s); go('play'); }
-function newGame(from) { sim = from || new TD.Sim({ map: mapId, diff: diffId, seed: Number(params.get('seed')) || CONFIG.seed, fx: true, talents: store.tal, day }); view.setMap(sim); ui.sel = ui.place = ui.ghost = null; hudKey = nextKey = ''; showInfo(); foeT = 0; $('foe').classList.remove('on'); }
+function newGame(from) { sim = from || new TD.Sim({ map: mapId, diff: diffId, seed: Number(params.get('seed')) || CONFIG.seed, fx: true, talents: store.tal, day }); if (!view.show) { view.setMap(sim); if (view.three) view.fly(); } ui.sel = ui.place = ui.ghost = null; bossSeen = 0; hudKey = nextKey = ''; showInfo(); foeT = 0; $('foe').classList.remove('on'); }
 const btn = (t, f, cls = '') => el('button', { textContent: t, className: cls, onclick: () => { startAudio(); f(); } });
 const SCREENS = {
-  title: () => el('div', { className: 'box' }, logo(), store.run ? null : el('p', { textContent: 'Chaque tour est forte contre un seul élément. Regarde la vague qui arrive et réponds-lui !' }), store.run ? btn(`Continuer (vague ${store.run.wave + 1})`, resume, 'go') : null, btn(store.run ? 'Nouvelle partie' : 'Jouer', () => go('maps'), store.run ? '' : 'go'), btn(dayLog().done ? 'Défi du jour : réussi' : 'Défi du jour', () => go('day')), btn('Réglages', () => go('options')), btn('Bestiaire', () => go('dex')), starsWon() ? btn(starsLeft() ? `Talents (${starsLeft()} à placer)` : 'Talents', () => go('talents')) : null),
-  options: () => { const f = (k, t) => btn(`${t} : ${store.set[k] ? 'oui' : 'non'}`, () => { store.set[k] = !store.set[k]; applySet(); persist(); go('options'); }); return el('div', { className: 'box' }, el('h2', { textContent: 'Réglages' }), f('musique', 'Musique'), f('sons', 'Sons'), f('vibre', 'Vibrations'), f('auto', 'Vagues auto'), f('symboles', 'Symboles sur les ennemis'), f('secousses', "Secousses de l'écran"), store.tuto ? btn('Revoir le tutoriel', () => { store.tuto = 0; persist(); day = null; mapId = 'prairie'; diffId = 'facile'; newGame(); go('play'); }) : null, el('br'), btn('Retour', () => go(back), 'go')); },
-  dex: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Bestiaire' }), el('div', { id: 'dex' }, ...Object.keys(TD.ENEMIES).map(k => { const d = TD.ENEMIES[k], ok = seen.has(k); const c = icon(TD.enemySprite(k, 0), 52); if (!ok) c.style.filter = 'brightness(0)'; return el('div', {}, c, el('p', {}, ok ? d.nom + ' ' : '???', ...(ok && !d.phases ? TD.elsOf(k).map(e => icon(TD.elementSprite(e), 15)) : [])), el('p', { className: 'small', textContent: ok ? d.txt : 'Pas encore croisé' })); })), btn('Réactions', () => go('reac')), btn('Retour', () => go('title'), 'go')),
+  title: () => el('div', { className: 'box menu' }, logo(), store.run ? null : el('p', { textContent: 'Chaque tour est forte contre un seul élément. Regarde la vague qui arrive et réponds-lui !' }), store.run ? btn(`Continuer (vague ${store.run.wave + 1})`, resume, 'go') : null, btn(store.run ? 'Nouvelle partie' : 'Jouer', () => go('maps'), store.run ? '' : 'go'), btn(dayLog().done ? 'Défi du jour : réussi' : 'Défi du jour', () => go('day')), btn('Réglages', () => go('options')), btn('Bestiaire', () => go('dex')), starsWon() ? btn(starsLeft() ? `Talents (${starsLeft()} à placer)` : 'Talents', () => go('talents')) : null),
+  options: () => { const f = (k, t) => btn(`${t} : ${store.set[k] ? 'oui' : 'non'}`, () => { store.set[k] = !store.set[k]; applySet(); persist(); go('options'); }); return el('div', { className: 'box' }, el('h2', { textContent: 'Réglages' }), f('musique', 'Musique'), f('sons', 'Sons'), f('vibre', 'Vibrations'), f('auto', 'Vagues auto'), f('symboles', 'Symboles sur les ennemis'), f('secousses', "Secousses de l'écran"), btn('Image : ' + IMAGES[store.set.image || 'auto'], () => { const k = Object.keys(IMAGES); store.set.image = k[(k.indexOf(store.set.image || 'auto') + 1) % 3]; const flat = view.three === (store.set.image === '2d'); store.set.level = 0; persist(); if (flat || (!view.three && store.set.image !== '2d')) { keepRun(); location.reload(); return; } if (view.three) view.setLevel(store.set.image === 'legere' ? 2 : 0); go('options'); }), store.tuto ? btn('Revoir le tutoriel', () => { store.tuto = 0; persist(); day = null; mapId = 'prairie'; diffId = 'facile'; newGame(); go('play'); }) : null, el('br'), btn('Retour', () => go(back), 'go')); },
+  dex: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Bestiaire' }), el('div', { id: 'dex' }, ...Object.keys(TD.ENEMIES).filter(k => !TD.FLYERS.includes(k) || k === (TD.FLYERS.find(q => seen.has(q)) || TD.FLYERS[0])).map(k => { const d = TD.ENEMIES[k], ok = seen.has(k); const c = icon(TD.enemySprite(k, 0), 52); if (!ok) c.style.filter = 'brightness(0)'; return el('div', {}, c, el('p', {}, ok ? (TD.FLYERS.includes(k) ? 'Raies' : d.nom) + ' ' : '???', ...(ok && !d.phases ? (TD.FLYERS.includes(k) ? TD.FLYERS.filter(q => seen.has(q)).map(q => TD.ENEMIES[q].el) : TD.elsOf(k)).map(e => icon(TD.elementSprite(e), 15)) : [])), el('p', { className: 'small', textContent: ok ? d.txt : 'Pas encore croisé' })); })), btn('Réactions', () => go('reac')), btn('Retour', () => go('title'), 'go')),
   day: () => {
     const D = TD.daily(today()), L = dayLog(), t = thumb(D.map); t.style.width = '38%';
     const run = store.run && store.run.day && store.run.day.date === D.date;
@@ -277,7 +294,7 @@ const SCREENS = {
         b.append(icon(pics[k](), 34), el('span', {}, el('b', { textContent: TD.TALENTS[k].nom }), el('span', { className: 'pips' }, ...[1, 2, 3].map(i => el('i', { className: i <= n ? 'on' : '' }))), el('small', { textContent: talentText(k, Math.max(1, Math.min(3, n + (full ? 0 : 1)))) }))); return b; })),
       btn('Tout reprendre', () => { store.tal = {}; persist(); go('talents'); }), btn('Retour', () => go('title'), 'go'));
   },
-  reac: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Réactions' }), el('p', { textContent: 'Deux familles de tours sur le même ennemi réagissent entre elles.' }),
+  reac: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Réactions' }), el('p', { textContent: "Deux familles de tours sur le même ennemi réagissent entre elles, bien plus fort si la seconde contre son élément." }),
     el('div', { id: 'reac' }, ...Object.keys(TD.REACTIONS).map(id => {
       const R = TD.REACTIONS[id], ok = store.reac.includes(id), [a, b] = id.split('+');
       const pic = f => icon(TD.towerSprite(Object.keys(TD.TOWERS).find(q => TD.FAMILY[TD.TOWERS[q].contre] === f), 0, 1), 44);
@@ -300,9 +317,11 @@ function thumb(id, dark) {
   const t = document.createElement('canvas'), g = t.getContext('2d'); t.width = 256; t.height = 144; t.className = 'ic';
   g.drawImage(thumbs[id] || (thumbs[id] = view.paintGround(new TD.Sim({ map: id }))), 0, 0, 256, 144); if (dark) { g.fillStyle = 'rgba(24,40,64,.7)'; g.fillRect(0, 0, 256, 144); } return t;
 }
-function logo() {
-  const c = document.createElement('canvas'), w = TD.textW('ÉLÉMENTAL TD') + 6; c.id = 'logo'; c.width = w; c.height = 18; c.style.width = Math.min(w * 5, innerWidth * 0.7) + 'px';
-  TD.text(c.getContext('2d'), 'ÉLÉMENTAL TD', 3, 6, '#f8d048', 0, '#28405c'); return c;
+function logo() { // letters lit from above, a dark edge, a drop shadow
+  const T = 'ÉLÉMENTAL TD', w = TD.textW(T) + 8, h = 20, ink = c => { const o = document.createElement('canvas'); o.width = w; o.height = h; TD.text(o.getContext('2d'), T, 4, 7, c); return o; }, f = ink('#ffffff'), g = f.getContext('2d'), d = ink('#1c2c4c'), s = ink('#b04818');
+  g.globalCompositeOperation = 'source-in'; const q = g.createLinearGradient(0, 3, 0, 17); for (const [a, c] of [[0, '#fffbd0'], [0.35, '#ffe04c'], [0.36, '#ffc030'], [0.7, '#f88828'], [1, '#e05020']]) q.addColorStop(a, c); g.fillStyle = q; g.fillRect(0, 0, w, h);
+  const c = document.createElement('canvas'), k = c.getContext('2d'); c.id = 'logo'; c.width = w; c.height = h; for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 2], [0, 2], [1, 2], [0, 3]]) k.drawImage(d, x, y); k.drawImage(s, 0, 1); k.drawImage(f, 0, 0);
+  c.style.width = Math.min(w * 7, innerWidth * 0.8) + 'px'; return c;
 }
 
 addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) snd.on({ k: 'tap' }); });
@@ -320,12 +339,12 @@ function keys() {
 
 // ---- Loop
 // Sprites are drawn once, one a frame while the title shows, so none stutters in during a fight
-const warm = [];
+const warm = []; if (view.three) for (const id in TD.MAPS) warm.push(() => thumb(id));
 for (const k in TD.ENEMIES) for (let f = 0; f < 4; f++) if (TD.ENEMIES[k].phases) for (const e of TD.ENEMIES[k].phases) warm.push(() => TD.enemySprite(k, f, false, e)); else if (TD.ENEMIES[k].shell) for (const e of ['coque', 'nu']) for (const w of [false, true]) warm.push(() => TD.enemySprite(k, f, w, e)); else { warm.push(() => TD.enemySprite(k, f, false)); if (!TD.ENEMIES[k].boss) warm.push(() => TD.enemySprite(k, f, true)); }
 for (const k in TD.TOWERS) for (const f of [0, 1]) { for (const l of [1, 2, 3]) warm.push(() => TD.towerSprite(k, f, l, null)); for (const p of [0, 1]) warm.push(() => TD.towerSprite(k, f, 3, p)); }
 
 function step() {
-  keys();
+  keys(); if (view.show && demo) stepDemo();
   if (scene !== 'play') return;
   if (auto && !sim.active && sim.wave > 0) { autoT += STEP; if (autoT > tune.waveBreath) { autoT = 0; sim.startWave(); } } else autoT = 0;
   for (let i = 0; i < speed; i++) sim.step(STEP);
@@ -342,10 +361,11 @@ function drawFigures() {
 function drawFrame(dt = STEP) {
   snd.play(scene === 'title' || scene === 'maps' || scene === 'dex' || scene === 'reac' || scene === 'day' || scene === 'talents' || scene === 'options' ? 'menu' : sim.enemies.some(e => e.def.boss) ? 'boss' : sim.mapId + (sim.active ? 'X' : '')); snd.danger = scene === 'play' && sim.lives < sim.maxLives * 0.34; snd.tick();
   if (scene === 'figures') { drawFigures(); return; }
-  for (let i = scene === 'play' ? 1 : 4; i-- && warm.length;) warm.shift()();
-  view.draw(sim, ui, dt); hud(); tutorial();
+  for (let i = scene === 'play' || view.three ? 1 : 4; i-- && warm.length;) warm.shift()();
+  view.draw(view.show ? demo : sim, view.show ? {} : ui, dt); hud(); tutorial();
   for (const k in spellBtns) { const c = sim.cds[k], b = spellBtns[k], n = Math.ceil(c); if (b.n !== n) { b.n = n; b.lastChild.textContent = n || ''; } b.children[1].style.height = c / sim.cdOf(k) * 100 + '%'; }
   const B = sim.enemies.find(e => e.def.boss); $('boss').classList.toggle('on', !!B);
+  if (B && B.id !== bossSeen && B.d > 95 && scene === 'play') { bossSeen = B.id; snd.on({ k: 'boss' }); $('stage').classList.add('cine'); setTimeout(() => $('stage').classList.remove('cine'), 2600); $('banner').textContent = B.def.nom; replay($('banner'), 'on'); }
   if (B) { $('boss').firstChild.textContent = B.def.nom; const b = $('boss').querySelector('b'); b.style.width = Math.max(0, B.hp / B.max * 100) + '%'; b.style.background = TD.ELEMENTS[B.el].c; }
   if (foeT > 0 && scene === 'play' && (foeT -= dt) <= 0) $('foe').classList.remove('on');
   if (tipT > 0 && (tipT -= dt) <= 0) $('tip').className = '';
@@ -365,8 +385,8 @@ let last, acc = 0;
 // A slow phone drops the weather and most sparks, for good; the rules never change.
 let slow = 0;
 function tick() {
-  const now = clock.now(), d = Math.min(now - last, 0.25); acc += d; last = now;
-  if (scene === 'play' && !view.lite && !warm.length) { slow = Math.max(0, slow + (d > 0.03 && d < 0.2 ? d : -d * 2)); if (slow > 2) view.lite = true; }
+  const now = clock.now(), d = Math.min(now - last, 0.25); last = now; if (view.slow > 0) { view.slow -= d; acc += d * (scene === 'play' ? 0.25 : 1); } else acc += d;
+  if (scene === 'play' && !view.lite && !warm.length) { slow = Math.max(0, slow + (d > 0.03 && d < 0.2 ? d : -d * 2)); if (slow > 2) { slow = 0; if (view.three) { view.slower(); store.set.level = view.level; persist(); } else view.lite = true; } }
   while (acc >= STEP) { step(); acc -= STEP; }
   drawFrame(d);
 }
@@ -379,6 +399,9 @@ addEventListener('popstate', () => { history.pushState(1, ''); if (scene === 'pl
 if (location.protocol.startsWith('http')) document.head.append(el('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Capacitor) navigator.serviceWorker.register('sw.js').catch(() => {});
 document.addEventListener('contextmenu', e => e.preventDefault());
+
+// A phone may take the graphics back while the game sleeps: start again from the last wave kept.
+$('gl').addEventListener('webglcontextrestored', () => { keepRun(); location.reload(); });
 
 window.game = {
   get scene() { return scene; },
