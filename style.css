@@ -79,3 +79,25 @@ canvas.ic { image-rendering: pixelated; vertical-align: middle; pointer-events: 
 @media (max-aspect-ratio: 155/100) { #dex { grid-template-columns: repeat(4, 1fr); } }
 #shop .el { position: relative; } #shop .el.next { box-shadow: 0 0 0 2px #ffe95c; animation: nxt .8s steps(2) infinite; } @keyframes nxt { 50% { box-shadow: 0 0 0 2px #fff; filter: brightness(1.3); } }
 @media (prefers-reduced-motion: reduce) { #shop .el.next { animation: none; } }
+
+#b-next.call { background: #c8ecb0; border-color: #48904c; box-shadow: inset 0 0 0 2px #f0ffe0; opacity: 1; }
+#reac { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; } #reac div { display: flex; flex-direction: column; align-items: center; background: #eef4f8; border-radius: 5px; padding: 4px; } #reac b, #info b { font-weight: normal; color: #b03020; } #reac p { margin: 0; line-height: 1.1; }
+#info h3 { line-height: 1.05; }
+.up.spec { display: flex; align-items: center; gap: 6px; padding: 2px 5px; min-height: 0; } .up.spec .sp { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; white-space: nowrap; font-size: calc(var(--f) * .87); line-height: 1; } .up.spec .sp canvas:first-child { margin: -4px 0; } .up.spec .sx { display: flex; flex-direction: column; line-height: 1.02; }
+#tip { white-space: normal; width: max-content; text-align: center; line-height: 1.1; }
+#maps { grid-template-columns: repeat(3, 1fr); gap: 6px; } #screen .map { flex-direction: row; justify-content: flex-start; padding: 4px; gap: 7px; text-align: left; min-height: 0; } #screen .map > canvas { width: 48%; } .mt { display: flex; flex-direction: column; gap: 3px; line-height: 1.05; min-width: 0; } #screen .wide .row { max-width: 640px; }
+@media (max-aspect-ratio: 155/100) { #maps { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+@media (max-height: 480px) { #info { padding: 4px 6px; gap: 3px; } #info .ups { gap: 3px; } #info .row button { min-height: 38px; padding: 0 2px; line-height: 1; } #info h3 button { min-height: 30px; } #info p { line-height: 1.05; } }
+#screen .tal { margin: 0; padding: 5px 8px; display: flex; align-items: center; gap: 9px; text-align: left; } .tal > span { display: flex; flex-direction: column; gap: 3px; line-height: 1.05; } .tal > canvas { flex: none; max-width: 44px; } .tal.poor { opacity: .75; } .tal.full { background: #fff0a0; border-color: #e07020; box-shadow: inset 0 0 0 2px #f8c060; }
+.pips { display: flex; gap: 3px; } .pips i { width: 14px; height: 7px; background: #c8d0d8; border: 1px solid #606878; } .pips i.on { background: #f8b030; }
+#day { display: flex; gap: 14px; align-items: center; text-align: left; } #day > canvas { flex: none; height: auto; border: 2px solid var(--edge); border-radius: 4px; } #day b { font-weight: normal; } #day .dur b { color: #b03020; } #day .bon b { color: #2f7a3c; }
+.stars { display: inline-flex; gap: 1px; }
+#hint { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: calc((100vw - var(--pw)) / 2); transform: translateX(-50%); display: none; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; max-width: 70vw; line-height: 1.1; z-index: 4; background: #fff8d8; border-color: #e0a030; box-shadow: inset 0 0 0 2px #ffe8a0; } #hint.on { display: flex; } #hint button { flex: none; min-height: 34px; }
+#point { position: absolute; left: 0; top: 0; display: none; z-index: 4; pointer-events: none; } #point.on { display: block; } #point canvas { width: 28px; height: 36px; image-rendering: pixelated; }
+#app:has(#hint.on) #tip { opacity: 0; }
+#recap { display: flex; justify-content: center; gap: 6px; margin: 4px 0; } #recap div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: 1; background: #eef4f8; border-radius: 5px; padding: 4px; line-height: 1.05; } #recap b { font-weight: normal; color: #b03020; } .advice { background: #fff8d8; border-radius: 5px; padding: 2px 6px; }
+.sure { background: #f8c0b0; border-color: #b03020; }
+@media (max-aspect-ratio: 155/100) { #hint { left: 50%; } }
+@media (max-height: 480px) { #screen .box { padding: 8px 14px; } #screen button { min-height: 44px; margin: 3px; } #screen p { margin: 3px 0; } #screen h2 { margin-bottom: 5px; font-size: calc(var(--f) * 1.6); } }
+#screen .wide .row { max-width: none; justify-content: center; } #screen .wide .row button { width: auto; flex: 0 1 auto; min-width: 6.5em; padding: 4px 10px; white-space: nowrap; }
+#screen:has(.win) { background: rgba(16, 28, 52, .22); }
