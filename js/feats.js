@@ -17,7 +17,7 @@
     forme: { nom: 'Collection complète', txt: 'Construis les seize évolutions', n: 16, of: s => (s.specs || []).length, pic: 'up' },
     gardien: { nom: 'Vieux compagnon', txt: 'Mène un gardien au niveau 10', n: 1, num: 'gardien', hero: 'rocco' },
     jumeaux: { nom: 'D’un seul coup', txt: 'Fais tomber vingt paires de jumeaux', n: 20, num: 'paires', foe: 'jumeau' },
-    voleurs: { nom: 'Stop, voleur !', txt: 'Arrête trente Chapardeurs', n: 30, num: 'voleurs', foe: 'voleur' },
+    voleurs: { nom: 'Halte au voleur', txt: 'Arrête trente Chapardeurs', n: 30, num: 'voleurs', foe: 'voleur' },
     papillon: { nom: 'Filet à papillons', txt: 'Attrape dix papillons dorés', n: 10, num: 'attrape', prop: 'papillon' },
     rocher: { nom: 'Ça roule', txt: 'Lance dix fois le rocher du Canyon', n: 10, num: 'roule', prop: 'roc' },
     potiron: { nom: 'Bonne récolte', txt: 'Cueille quinze potirons mûrs', n: 15, num: 'cueille', prop: 'potiron' },
@@ -26,6 +26,7 @@
     volcan: { nom: 'Maître du volcan', txt: 'Déclenche huit éruptions', n: 8, num: 'eruption', pic: 'meteore' },
     corsee: { nom: 'Sang-froid', txt: 'Réussis dix vagues corsées', n: 10, num: 'corsee', pic: 'feu' },
     cadeaux: { nom: 'Boîte à merveilles', txt: 'Reçois tous les cadeaux du cristal', n: 0, of: s => Object.keys(TD.GIFTS).filter(k => (s.gifts || []).includes(k)).length, all: 'GIFTS', pic: 'sac' },
+    dessin: { nom: 'Architecte', txt: 'Gagne une partie sur une carte dessinée', n: 1, num: 'dessine', pic: 'livre' },
     lagon: { nom: 'Grand plongeon', txt: 'Lance dix fois le tourbillon', n: 10, num: 'aspire', prop: 'perle' },
   };
   // How the towers are dressed. The colour of a family never changes: it says what a tower beats. need: feats to have.
@@ -55,6 +56,7 @@
     if (ev.k === 'pair') return up('paires'); if (ev.k === 'fierce') return ev.won ? up('corsee') : false;
     if (ev.k === 'evt' && ['attrape', 'roule', 'cueille', 'libre', 'charge', 'eruption', 'aspire'].includes(ev.what)) return up(ev.what);
     if (ev.k === 'heroUp' && ev.lvl >= 10) return up('gardien');
+    if (ev.k === 'win' && sim.map && sim.map.own) return up('dessine'); // a drawn map can be made easy: it counts for nothing else
     if (ev.k === 'win' && !Object.keys(sim.leaks).length) return up('parfait');
     return false;
   };

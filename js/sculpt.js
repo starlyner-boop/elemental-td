@@ -11,9 +11,9 @@
   const L = (c, x, y, z, X, Y, Z, ra, rb = ra, o = {}) => Object.assign({ c: rgb(c), p: [x, y, z], e: [X - x, Y - y, Z - z], ra, rb, k: 0.05 }, o);
   function dist(s, x, y, z) {
     if (s.m) z = Math.abs(z); x -= s.p[0]; y -= s.p[1]; z -= s.p[2];
-    if (!s.b) { const [a, b, c] = s.e, t = Math.max(0, Math.min(1, (x * a + y * b + z * c) / (a * a + b * b + c * c || 1))); return Math.hypot(x - a * t, y - b * t, z - c * t) - s.ra - (s.rb - s.ra) * t; }
-    if (s.r) { const [rx, ry, rz] = s.r; let u; u = Math.sin(ry); let v = Math.cos(ry); [x, z] = [x * v - z * u, x * u + z * v]; u = Math.sin(rx); v = Math.cos(rx); [y, z] = [y * v + z * u, -y * u + z * v]; u = Math.sin(rz); v = Math.cos(rz); [x, y] = [x * v + y * u, -x * u + y * v]; }
-    const [a, b, c] = s.q, k = Math.hypot(x / a, y / b, z / c), g = Math.hypot(x / a / a, y / b / b, z / c / c); return g < 1e-6 ? -Math.min(a, b, c) : k * (k - 1) / g;
+    if (!s.b) { const a = s.e[0], b = s.e[1], c = s.e[2], t = Math.max(0, Math.min(1, (x * a + y * b + z * c) / (a * a + b * b + c * c || 1))), u = x - a * t, v = y - b * t, w = z - c * t; return Math.sqrt(u * u + v * v + w * w) - s.ra - (s.rb - s.ra) * t; }
+    if (s.r) { const t = s.t || (s.t = [Math.sin(s.r[1]), Math.cos(s.r[1]), Math.sin(s.r[0]), Math.cos(s.r[0]), Math.sin(s.r[2]), Math.cos(s.r[2])]); let u = x * t[1] - z * t[0]; z = x * t[0] + z * t[1]; x = u; u = y * t[3] + z * t[2]; z = -y * t[2] + z * t[3]; y = u; u = x * t[5] + y * t[4]; y = -x * t[4] + y * t[5]; x = u; }
+    const a = s.q[0], b = s.q[1], c = s.q[2]; x /= a; y /= b; z /= c; const k = Math.sqrt(x * x + y * y + z * z); x /= a; y /= b; z /= c; const g = Math.sqrt(x * x + y * y + z * z); return g < 1e-6 ? -Math.min(a, b, c) : k * (k - 1) / g;
   }
   function field(P, x, y, z) {
     let d = 1e3; for (const s of P) { if (s.tint) continue; const q = dist(s, x, y, z); if (s.cut) { const h = Math.max(s.k - Math.abs(d + q), 0) / s.k; d = Math.max(d, -q) + h * h * s.k / 4; } else { const h = Math.max(s.k - Math.abs(d - q), 0) / s.k; d = Math.min(d, q) - h * h * s.k / 4; } } return d;
@@ -41,8 +41,14 @@
     }
     return this.put(Object.assign({ p: [0, 0, 0] }, o), T);
   };
+  const BROW = { '#7a2410': '#a4301a', '#16407c': '#3c6cb0', '#0c5c40': '#1f7c5a', '#4a1c94': '#5a34a8', '#4a1410': '#7c2c1c' }, GLOW = { '#7a2410': '#ffd23c', '#16407c': '#a4f4ff', '#0c5c40': '#e4ff6c', '#4a1c94': '#ffe95c', '#4a1410': '#ffb03c' };
   /** A pair of eyes looking ahead and a little outward. w: how far they turn out; iris: its colour. */
   const eyes = (g, x, y, z, r, iris = '#2c2038', o = {}) => {
+    if (TD.war) { // narrow and burning, under a heavy brow
+      const w = o.w == null ? 0.55 : o.w, q = Object.assign({ m: true }, o.a ? { a: o.a, v: o.v } : {}), C = Math.cos(w), S = Math.sin(w);
+      g.ball(Object.assign({ c: '#170d12', p: [x - C * r * 0.06, y, z - S * r * 0.06], r: [0.42, -w, 0] }, q), r * 0.54, r * 0.74, r * 1.04, 9).ball(Object.assign({ c: GLOW[iris] || '#ffe070', e: 1, p: [x + C * r * 0.16, y - r * 0.06, z + S * r * 0.16], r: [0.42, -w, 0] }, q), r * 0.5, r * 0.52, r * 0.92, 9).ball(Object.assign({ c: '#1c0a10', p: [x + C * r * 0.52, y - r * 0.06, z + S * r * 0.52 - r * 0.12], r: [0, -w, 0] }, q), r * 0.18, r * 0.44, r * 0.2, 6);
+      return g.sculpt(Object.assign({}, q), r * 0.55, [B(o.lid || BROW[iris] || '#3a2424', x + r * 0.02, y + r * 0.74, z, r * 0.72, r * 0.34, r * 1.35, { r: [0.52, -w, 0.1] })]);
+    }
     const w = o.w == null ? 0.55 : o.w, q = Object.assign({ m: true }, o.a ? { a: o.a, v: o.v } : {}), at = (f, u = 0, s = 0) => [x + Math.cos(w) * f - Math.sin(w) * s, y + u, z + Math.sin(w) * f + Math.cos(w) * s], R = [0, -w, 0], tall = o.tall || 1.2;
     g.ball(Object.assign({ c: '#ffffff', p: at(0), r: R, g: 0.5 }, q), r * 0.55, r * tall, r, 10).ball(Object.assign({ c: iris, p: at(r * 0.24, -r * 0.05, -r * 0.12), r: R, g: 0.9 }, q), r * 0.42, r * 0.86 * tall, r * 0.7, 9);
     g.ball(Object.assign({ c: '#140c1c', p: at(r * 0.37, -r * 0.03, -r * 0.14), r: R, g: 0.9 }, q), r * 0.36, r * 0.6 * tall, r * 0.46, 8).ball(Object.assign({ c: '#ffffff', e: 0.9, p: at(r * 0.62, r * 0.42 * tall, r * 0.12), r: R }, q), r * 0.16, r * 0.26, r * 0.24, 5);
@@ -244,5 +250,6 @@
     g.torus({ c: gold, p: [0.06, 1.17, 0], g: 0.9 }, 0.15, 0.036, 16, 6); ring(6, (x, z, a, i) => g.cyl({ c: ['#e8a020', '#fff8a0'], p: [0.06 + x * 0.15, 1.17, z * 0.15], g: 0.9 }, 0.05, 0.006, i ? 0.18 : 0.27, 7));
     const O = Object.values(TD.ELEMENTS); ring(4, (x, z, a, i) => g.ball({ c: [O[i].c, O[i].l], e: 0.9, p: [x * 0.7, 0.66, z * 0.7], v: [0, 0.66, 0], a: ['spin', 0, 0, 1.1] }, 0.085, 0.085, 0.085, 11));
   };
+  TD.clay = { B, L, eyes, ring, fin, foot, bolt };
   TD.enemyGeo = (k, st) => { const g = new Geo(); E[k](g, st); return g; };
 })(globalThis);

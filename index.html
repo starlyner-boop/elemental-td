@@ -14,8 +14,9 @@
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="guerre.css">
 </head>
-<body>
+<body class="home">
 <div id="app">
   <div id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="game" aria-label="Carte"></canvas><div id="banner"></div>
     <div id="hud"><span class="stat" id="h-lives"></span><span class="stat" id="h-money"></span><span class="stat" id="h-wave"></span></div>
@@ -27,14 +28,16 @@
     <button id="b-next"></button>
   </aside>
   <div id="point"></div>
-  <div id="screen"></div>
+  <div id="screen" class="on"><b class="load">Élémental TD</b></div>
   <div id="rotate"><div class="box"><p>Tourne ton appareil</p><p class="small">Le jeu se joue en paysage.</p></div></div>
 </div>
 <script src="config.js"></script>
 <script src="js/data.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/feats.js"></script>
+<script src="js/own.js"></script>
 <script src="js/lang.js"></script>
+<script src="js/guerre.js"></script>
 <script src="js/font.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/render.js"></script>
@@ -48,6 +51,10 @@
 <script src="js/island.js"></script>
 <script src="js/art.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/guerre-ui.js"></script>
+<script src="js/guerre-son.js"></script>
+<script src="js/guerre-3d.js"></script>
 <script src="js/main.js"></script>
+<script src="js/atelier.js"></script>
 </body>
 </html>

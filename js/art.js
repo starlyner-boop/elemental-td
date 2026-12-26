@@ -2,7 +2,7 @@
 // The interface's own pictures, drawn as shapes so they stay sharp on any screen: icons, element emblems, the title.
 (function (root) {
   const TD = root.TD, N = 96, made = {};
-  const DARK = '#1d2748';
+  const DARK = TD.war ? '#1a1009' : '#1d2748';
   /** Draws on a 32 x 32 grid: shape(path, light, dark) fills with a gradient over a thick dark edge. */
   function draw(fn) {
     const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'); g.scale(3, 3); g.lineJoin = g.lineCap = 'round'; const all = [];
@@ -15,6 +15,7 @@
     for (const [p, a, b, w] of all) if (b) { const q = g.createLinearGradient(0, 3, 0, 29); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fill(p); } else { g.strokeStyle = a; g.lineWidth = w; g.stroke(p); }
     return cv;
   }
+  TD.drawIcon = draw;
   const once = (k, fn) => () => made[k] || (made[k] = draw(fn));
   const star = (c, d) => a => a.shape('M16 3.5 L19.9 11.4 L28.6 12.6 L22.3 18.7 L23.8 27.4 L16 23.3 L8.2 27.4 L9.7 18.7 L3.4 12.6 L12.1 11.4 Z', c, d);
   TD.ICONS = {

@@ -16,7 +16,7 @@
     piece(g, n + 'bottom-' + (sq ? 'a' : 'c'), 0, 0.27, W * (sq ? 0.96 : 1.06), p); if (lvl > 1) piece(g, n + 'middle-' + (sq ? 'a' : 'a'), 0.25, 0.18, W * 0.94, p); if (lvl > 2) piece(g, n + 'top-' + (sq ? 'b' : 'c'), 0.41, 0.2, W * (sq ? 0.98 : 1.04), p);
     const ring = (y, r, col, w = 0.022, e = 0) => sq ? [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => g.box({ c: col, p: [a * r, y, b * r], g: 0.8, e }, a ? w * 1.6 : r * 2 + w, w * 1.6, b ? w * 1.6 : r * 2 + w)) : g.torus({ c: col, p: [0, y, 0], g: 0.8, e }, r, w, 20, 6);
     if (lvl > 1) ring(0.25, sq ? 0.25 : 0.275, lvl > 2 ? trim : d); if (up) { ring(0.42, sq ? 0.25 : 0.275, trim); for (let i = 0; i < 4; i++) { const a = i * H + PI / 4, r = sq ? 0.34 : 0.29; g.gem({ c: [TD.ELEMENTS[def.contre].c, '#ffffff'], e: 0.6, p: [Math.cos(a) * r, 0, Math.sin(a) * r] }, 0.05, 0.24, 6); } }
-    if (DRESS[TD.look]) DRESS[TD.look](g, TOP[lvl], sq, trim);
+    if (TD.forge.war) TD.forge.war(g, TOP[lvl], sq, { k, lvl, up, c, d, l, trim }); if (DRESS[TD.look]) DRESS[TD.look](g, TOP[lvl], sq, trim);
   }
   // What a look adds around the stonework. y: the height of the platform. Everything stays low or thin: the engine must read first.
   const STAR = [...Array(10)].map((_, i) => { const a = i * PI / 5 + H, r = i % 2 ? 0.42 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }), round = (n, r, fn, o = 0) => { for (let i = 0; i < n; i++) { const a = o + i / n * PI * 2; fn(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
@@ -102,6 +102,7 @@
     g.ball({ c: ['#a878ff', '#fff4ff'], p: [0, y + t + 0.13, 0], e: 0.55, g: 1 }, 0.12 + l * 0.006, 0.12 + l * 0.006, 0.12 + l * 0.006, 16); if (l > 1) g.torus({ c: '#ffe95c', e: 0.8, p: [0, y + t + 0.13, 0], r: [0.35, 0, 0], a: ['spin', 0, 0, 3] }, 0.2, 0.016, 20, 5);
     if (sp === 0) for (let i = 0; i < 3; i++) g.torus({ c: '#e8ecfa', p: [0, y + 0.24, 0], r: [H, i * PI / 3, 0], g: 0.9 }, 0.29, 0.016, 24, 5); if (sp === 1) for (let i = 0; i < 4; i++) { const a = i * H + PI / 4, x = Math.cos(a) * 0.21, z = Math.sin(a) * 0.21; g.cyl({ c: ['#50566c', '#c8d0e4'], p: [x, y, z], g: 0.6 }, 0.035, 0.022, 0.32, 8).ball({ c: '#ffe95c', e: 0.95, p: [x, y + 0.36, z] }, 0.055, 0.055, 0.055, 10); }
   };
+  TD.forge = { FAM, T, piece, dye, wood, gold, war: null }; // what a theme may repaint or replace
   const REACH = { lance: 0.22, geyser: 0.42, cracheur: 0.24, mortier: 0.38, fronde: 0.4, catapulte: 0.5, arbalete: 0.24, bobine: 0.45 };
   /** Where shots leave a tower, above the ground. */
   TD.muzzle = (k, lvl) => TOP[lvl || 1] + REACH[k];

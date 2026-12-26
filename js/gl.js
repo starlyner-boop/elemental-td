@@ -51,16 +51,15 @@
       const V = o.v || P, a = o.a ? [MOVE[o.a[0]], o.a[1], o.a[2] || 0, o.a[3] || 0] : [0, 0, 0, 0], z = o.flip ? -1 : 1;
       if (o.flip && a[0] === MOVE.swing) a[2] += Math.PI; if (o.flip && (a[0] === MOVE.flap || a[0] === MOVE.sway)) a[1] = -a[1];
       const [sx, cx, sy, cy, sz, cz] = [Math.sin(R[0]), Math.cos(R[0]), Math.sin(R[1]), Math.cos(R[1]), Math.sin(R[2]), Math.cos(R[2])];
-      const rot = ([x, y, w]) => { [x, y] = [x * cz - y * sz, x * sz + y * cz]; [y, w] = [y * cx - w * sx, y * sx + w * cx]; [x, w] = [x * cy + w * sy, -x * sy + w * cy]; return [x, y, w]; };
-      const al = Math.round((o.e ? 0.5 + o.e * 0.5 : Math.min(0.49, (o.g || 0) * 0.49)) * 255);
-      let y0 = 1e9, y1 = -1e9; if (cs.length > 1) for (const [q] of tris) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+      const al = Math.round((o.e ? 0.5 + o.e * 0.5 : Math.min(0.49, (o.g || 0) * 0.49)) * 255) / 255, F = this.f, two = cs.length > 1, C0 = cs[0], C1 = cs[1], vz = V[2] * z;
+      let y0 = 1e9, y1 = -1e9; if (two) for (const [q] of tris) { y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); } const dy = y1 - y0 || 1;
+      const W = [0, 1, 2].map(() => new Float64Array(6)), turn = (x, y, w, t, k) => { let u = x * cz - y * sz; y = x * sz + y * cz; x = u; u = y * cx - w * sx; w = y * sx + w * cx; t[k] = x * cy + w * sy; t[k + 1] = u; t[k + 2] = -x * sy + w * cy; }; // z, then x, then y
       for (let i = 0; i < tris.length; i += 3) {
-        const three = [tris[i], tris[i + 1], tris[i + 2]].map(([q, n, c]) => { const w = rot([q[0] * S[0], q[1] * S[1], q[2] * S[2]]), k = rot(norm([n[0] / S[0], n[1] / S[1], n[2] / S[2]])); return { q: [w[0] + P[0], w[1] + P[1], (w[2] + P[2]) * z], n: [k[0], k[1], k[2] * z], f: (q[1] - y0) / (y1 - y0 || 1), c }; });
-        if (z < 0) three.reverse();
-        if (o.flat) { const n = norm(cross(sub(three[1].q, three[0].q), sub(three[2].q, three[0].q))); for (const t of three) t.n = n; }
-        for (const { q, n, f, c: own } of three) {
-          const c = own ? own : cs.length > 1 ? cs[0].map((x, j) => x + (cs[1][j] - x) * f) : cs[0];
-          this.f.push(...q, ...n, c[0], c[1], c[2], al / 255, V[0], V[1], V[2] * z, ...a); this.top = Math.max(this.top, q[1]);
+        for (let h = 0; h < 3; h++) { const q = tris[i + h][0], n = tris[i + h][1], t = W[h], a = n[0] / S[0], b = n[1] / S[1], c = n[2] / S[2], l = Math.sqrt(a * a + b * b + c * c) || 1; turn(q[0] * S[0], q[1] * S[1], q[2] * S[2], t, 0); t[0] += P[0]; t[1] += P[1]; t[2] = (t[2] + P[2]) * z; turn(a / l, b / l, c / l, t, 3); t[5] *= z; }
+        const e0 = z < 0 ? 2 : 0, e2 = 2 - e0; let n = null; if (o.flat) { const a = W[e0], b = W[1], c = W[e2]; n = norm(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]])); }
+        for (let h = 0; h < 3; h++) {
+          const v = z < 0 ? 2 - h : h, t = W[v], T = tris[i + v], own = T[2]; let r, g, b; if (own) { r = own[0]; g = own[1]; b = own[2]; } else if (two) { const f = (T[0][1] - y0) / dy; r = C0[0] + (C1[0] - C0[0]) * f; g = C0[1] + (C1[1] - C0[1]) * f; b = C0[2] + (C1[2] - C0[2]) * f; } else { r = C0[0]; g = C0[1]; b = C0[2]; }
+          F.push(t[0], t[1], t[2], n ? n[0] : t[3], n ? n[1] : t[4], n ? n[2] : t[5], r, g, b, al, V[0], V[1], vz, a[0], a[1], a[2], a[3]); if (t[1] > this.top) this.top = t[1];
         }
       }
       return this;
@@ -179,7 +178,7 @@ in vec3 vW,vN; in vec4 vC,vT; layout(location=0) out vec4 o0; layout(location=1)
 void main(){
   vec3 n=normalize(vN), alb=vC.rgb*vT.rgb; float em=max(0.,vC.a-.5)*2., gl=vC.a<.5?vC.a*2.:0.;
   vec3 c=lit(alb,n,vW,gl); vec3 e=normalize(uEye-vW); float rim=pow(1.-max(0.,dot(n,e)),2.6); c+=(uSky*.55+uSunC*.35)*(alb*.75+.25)*rim*.42*max(0.,n.y*.7+.45);
-  c=mix(c,alb*1.15,em); float fl=clamp(vT.a,0.,1.); c=mix(c,vec3(1.),fl*.8);
+  c=mix(c,alb*1.15,em); float up=clamp(-vT.a,0.,1.); c=mix(c,alb*1.08,up*.7)+vec3(1.,.9,.66)*pow(1.-max(0.,dot(n,e)),2.3)*up*.6; float fl=clamp(vT.a,0.,1.); c=mix(c,vec3(1.),fl*.8);
   o0=vec4(fog(c,vW),1.); o1=vec4(alb*em*(1.-fl)*.9,1.);
 }`;
   const FSH = HEAD + `out vec4 o; void main(){ o=vec4(1.); }`;
@@ -233,6 +232,14 @@ void main(){ float r=length(vU), a=1.; vec3 c=vC.rgb; float g=1.; int s=int(vS+.
   else if(s==9){ float an=atan(vU.y,vU.x)+vD.z; float e=max(step(abs(r-.93),.035),step(abs(r-.62),.025)); e=max(e,step(abs(fract(an*8./6.2832)-.5),.05)*step(.62,r)*step(r,.93)); e=max(e,step(abs(max(abs(vU.x*cos(vD.z)-vU.y*sin(vD.z)),abs(vU.x*sin(vD.z)+vU.y*cos(vD.z)))-.42),.025)); a=e; }
   else if(s==10){ a=1.-smoothstep(max(0.,1.-max(aa,vD.y)),1.,r); g=0.; }
   else if(s==11){ float k=abs(vU.x)+abs(vU.y)*.8; a=1.-smoothstep(.85,1.,k); c=vU.x*.6+vU.y>0.?c*1.08:c*.78; g=0.; }
+  else if(s==12){ // the war theme's seal: two thin rings, a band of runes, a six-pointed star, a soft halo
+    float co=cos(vD.z),si=sin(vD.z); vec2 q=vec2(vU.x*co-vU.y*si,vU.x*si+vU.y*co); float px=fwidth(r), w=max(.009,px*.75), e=0.;
+    #define LN(d) (1.-smoothstep(w,w+px*1.3,abs(d)))
+    e=max(LN(r-.965),max(LN(r-.79),LN(r-.36)*.8));
+    float t1=max(q.y,max(-.5*q.y+.866*q.x,-.5*q.y-.866*q.x)), t2=max(-q.y,max(.5*q.y+.866*q.x,.5*q.y-.866*q.x)); if(r<.79) e=max(e,.85*max(LN(t1-.39),LN(t2-.39)));
+    float an=(atan(q.y,q.x)/6.2832+.5)*14., id=floor(an), h=hash(vec2(id,7.)); vec2 m=vec2((fract(an)-.5)*.34,r-.877); float gl=LN(m.x+(h>.5?.035:-.03))*step(abs(m.y),.055);
+    gl=max(gl,LN(m.y-(h-.5)*.09-m.x*(h>.4?.9:-.8))*step(abs(m.x),.07)); if(h>.65) gl=max(gl,LN(m.y+.045)*step(abs(m.x),.05)); e=max(e,gl*step(.8,r)*step(r,.955));
+    float halo=.3*exp(-abs(r-.88)*13.)+.13*(1.-smoothstep(.2,1.,r)); a=max(e,halo)*(1.-smoothstep(.985,1.,r)); c=mix(c,vec3(1.),e*.16); g=.35+.65*e; }
   a*=vC.a; if(a<.004) discard; o0=vec4(c*a,a*(1.-vD.x)); o1=vec4(c*a*g*vD.x,a*(1.-vD.x)); }`;
 
   const STR = 17, INS = 16, PAR = 16;
@@ -298,7 +305,7 @@ void main(){ float r=length(vU), a=1.; vec3 c=vC.rgb; float g=1.; int s=int(vS+.
     ground(pos, idx) { const gl = this.gl, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, vb, ib, n: idx.length }; }
 
     begin() { this.batch.clear(); this.np = 0; this.under = 0; }
-    /** One moving model this frame. o: x y z yaw s (or sx sy sz) pitch tint flash t aim tilt kick. */
+    /** One moving model this frame. o: x y z yaw s (or sx sy sz) pitch tint flash t aim tilt kick. A flash below 0 lights the model up at night. */
     add(m, o) {
       let l = this.batch.get(m); if (!l) this.batch.set(m, l = []); const s = o.s == null ? 1 : o.s, c = o.tint;
       l.push(o.x || 0, o.y || 0, o.z || 0, o.yaw || 0, s * (o.sx || 1), s * (o.sy || 1), s * (o.sz || 1), o.pitch || 0, c ? c[0] : 1, c ? c[1] : 1, c ? c[2] : 1, o.flash || 0, o.t || 0, o.aim || 0, o.tilt || 0, o.kick || 0);
@@ -306,7 +313,7 @@ void main(){ float r=length(vU), a=1.; vec3 c=vC.rgb; float g=1.; int s=int(vS+.
     /** One quad: shape, from p0 (to p1 for a beam), half width, colour, and add (1 glows, 0 covers). */
     quad(shape, x, y, z, w, c, a, add = 1, o) {
       if (this.np >= 1600) return; const i = this.np++ * PAR, b = this.pbuf;
-      b[i] = x; b[i + 1] = y; b[i + 2] = z; const q = o && o.to; b[i + 3] = q ? q[0] : x; b[i + 4] = q ? q[1] : y; b[i + 5] = q ? q[2] : z; b[i + 6] = w; b[i + 7] = shape;
+      b[i] = x; b[i + 1] = y; b[i + 2] = z; const q = o && o.to; b[i + 3] = q ? q[0] : x; b[i + 4] = q ? q[1] : y; b[i + 5] = q ? q[2] : z; b[i + 6] = w; b[i + 7] = shape === 9 && TD.war ? 12 : shape;
       b[i + 8] = c[0]; b[i + 9] = c[1]; b[i + 10] = c[2]; b[i + 11] = a; b[i + 12] = add; b[i + 13] = o && o.k || 0; b[i + 14] = o && o.rot || 0; b[i + 15] = o && o.flat ? 1 : 0;
     }
 

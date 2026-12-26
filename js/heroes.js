@@ -94,9 +94,9 @@
   TD.suit = {}; // the outfit each guardian wears: 0, 1 or 2
   const mix = (o, c = o.c) => typeof c === 'string' ? Object.assign({}, o, { c: dye(c) }) : Array.isArray(c) && typeof c[0] === 'string' ? Object.assign({}, o, { c: c.map(dye) }) : o;
   TD.heroGeo = (k, n = TD.suit[k] || 0) => {
-    const g = new Geo(), s = SUIT[k][n]; if (!s) { T[k](g); return g; } const own = ['ball', 'cyl', 'lathe', 'torus', 'gem', 'rock', 'box'];
+    const g = new Geo(), s = SUIT[k][n]; if (!s) { T[k](g); if (TD.warGear) TD.warGear(g, k, n, HEAD[k], Y, breath); return g; } const own = ['ball', 'cyl', 'lathe', 'torus', 'gem', 'rock', 'box'];
     D = s.dye; for (const f of own) g[f] = (o, ...a) => Geo.prototype[f].call(g, mix(o), ...a);
-    try { T[k](g); } finally { D = {}; for (const f of own) delete g[f]; } s.top(g); return g;
+    try { T[k](g); } finally { D = {}; for (const f of own) delete g[f]; } s.top(g); if (TD.warGear) TD.warGear(g, k, n, HEAD[k], Y, breath); return g;
   };
   const tower = TD.towerGeo, muzzle = TD.muzzle, HIGH = { lilou: 0.62, rocco: 0.5, mira: 0.52, ulule: 0.88, pepin: 0.75 };
   TD.towerGeo = (k, ...a) => T[k] ? TD.heroGeo(k) : tower(k, ...a); TD.muzzle = (k, lvl) => HIGH[k] || muzzle(k, lvl);

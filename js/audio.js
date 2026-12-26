@@ -64,6 +64,7 @@
   A.play = m => { if (m !== mode && TUNES[m]) { mode = m; bar = 0; if (ac) nextT = Math.max(nextT, ac.currentTime + 0.05); } };
   /** Schedules one bar at time t; returns its length. */
   function playBar(T, n, t0) {
+    if (A.band) return A.band(T, n, t0); // a theme's own orchestra
     const pass = Math.floor(n / 8) % 4, part = T[FORM[pass]], i = n % 8, [c, mel] = part[i], e = 30 / (T.bpm * (A.danger ? 1.08 : 1)), ch = [c, c + 2, c + 4, c + 7], fill = i === 7;
     for (let k = 0; k < 8; k++) {
       const t = t0 + k * e, m = mel[k];
@@ -104,7 +105,7 @@
   /** A pitched body that falls from f0 to f1. */
   function body(t, f0, f1, dur, v, type = 'sine') { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0 * tune, t); o.frequency.exponentialRampToValueAtTime(f1 * tune, t + dur * 0.7); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(out()); o.start(t); o.stop(t + dur + 0.02); return g; }
   /** Filtered noise whose filter sweeps from f0 to f1. */
-  function air(t, dur, v, f0, f1, q = 0.8, type = 'bandpass', wet = 0) { const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0 * tune, t); f.frequency.exponentialRampToValueAtTime(f1 * tune, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(out()); if (wet && room) { const w = ac.createGain(); w.gain.value = wet; g.connect(w).connect(room); } s.start(t, (tune * 7919 % 1) * 0.3); s.stop(t + dur + 0.02); }
+  function air(t, dur, v, f0, f1, q = 0.8, type = 'bandpass', wet = 0, to = out()) { const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0 * tune, t); f.frequency.exponentialRampToValueAtTime(f1 * tune, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(to); if (wet && room) { const w = ac.createGain(); w.gain.value = wet; g.connect(w).connect(room); } s.start(t, (tune * 7919 % 1) * 0.3); s.stop(t + dur + 0.02); }
   const click = (t, v, f = 3200) => air(t, 0.018, v, f, f * 0.6, 0.7);
   const SHOT = {
     lance: t => { air(t, 0.1, 0.22, 2600, 900, 1.6); body(t, 620, 240, 0.08, 0.1); },
@@ -154,9 +155,12 @@
     feu: (t, b) => { air(t, 0.16 * b, 0.2, 1700, 300, 0.8); }, glace: t => { for (const [d, f] of [[0, 2100], [0.03, 2800], [0.07, 2400]]) body(t + d, f, f * 0.94, 0.09, 0.06, 'triangle'); },
     vent: (t, b) => { air(t, 0.24 * b, 0.2, 700, 2800, 2.6); }, foudre: t => { for (let i = 0; i < 3; i++) air(t + i * 0.025, 0.03, 0.2, 4800, 2000, 1.2); },
   };
+  /** What a theme needs to play its own music and effects. */
+  A.kit = { voice, body, air, click, deg, hz, note, once, P, TUNES, DIE, POWER, form: FORM, now: () => ({ ac, mus, fxg, echo, room, noiseBuf, out: out() }) };
   A.on = ev => {
     if (!ac || A.muted || !A.sfx) return; const t = ac.currentTime; tune = 0.93 + Math.random() * 0.14; pan = null;
     if (ev.x != null && ac.createStereoPanner && /^(fire|blast|kill|hit|break|boom|build|shock|hero|evt|dig|cover|steal|down|up)$/.test(ev.k)) { pan = ac.createStereoPanner(); pan.connect(fxg); pan.pan.value = Math.max(-0.6, Math.min(0.6, (ev.x / (A.span || 1280) - 0.5) * 1.3)); }
+    if (A.extra && A.extra[ev.k]) { A.extra[ev.k](ev, t); return; }
     switch (ev.k) {
       case 'tap': if (once('tap', 0.04)) { click(t, 0.13, 2300); body(t, 420, 640, 0.05, 0.12, 'triangle'); } break;
       case 'no': seq([220, 175], 0.09, 0.25, 0.08, 0.08); break;
@@ -167,10 +171,10 @@
       case 'leak': voice(fxg, 220, t, 0.42, 0.25, 0.18, -140); noise(out(), t, 0.2, 0.14, 1200); break;
       case 'build': click(t, 0.34, 1200); body(t, 150, 48, 0.24, 0.6); air(t, 0.2, 0.2, 900, 240, 0.7, 'lowpass', 0.5); voice(fxg, 523, t + 0.09, 0.09, 'triangle', 0.09); voice(fxg, 784, t + 0.16, 0.13, 'triangle', 0.09); break;
       case 'sell': seq([660, 880, 1100], 0.07, 0.25, 0.08, 0.05); break;
-      case 'upgrade': seq(ev.spec == null ? [392, 523, 659] : [392, 523, 659, 784, 1047, 1319], 0.13, 0.25, 0.11, 0.065); break;
+      case 'upgrade': seq(ev.top ? [523, 659, 784, 1047, 1319, 1568] : ev.spec == null ? [392, 523, 659] : [392, 523, 659, 784, 1047, 1319], 0.13, 0.25, 0.11, 0.065); break;
       case 'wave': seq(ev.hot ? [294, 294, 311, 440] : [392, 392, 587], 0.16, 0.25, 0.09, 0.11); if (ev.hot) for (let i = 0; i < 4; i++) body(t + i * 0.13, 105, 42, 0.22, 0.4); break;
       case 'bet': body(t, 130, 60, 0.25, 0.4); air(t, 0.4, 0.25, 500, 1800, 0.8, 'bandpass', 0.4); break;
-      case 'offer': seq([784, 988, 1175], 0.3, 0.12, 0.09, 0.09); break;
+      case 'offer': seq([784, 988, 1175], 0.3, 0.125, 0.09, 0.09); break;
       case 'gift': seq([659, 784, 988, 1175, 1319, 1568, 1976], 0.22, 0.25, 0.09, 0.07); break;
       case 'fierce': seq(ev.won ? [659, 784, 988, 1319, 1568] : [392, 330, 262], ev.won ? 0.11 : 0.2, 0.25, 0.12, 0.1); break;
       case 'clear': seq(ev.early ? [587, 784, 1175] : [523, 659, 784, 1047], 0.15, 0.25, 0.1, 0.08); break;

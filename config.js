@@ -7,12 +7,13 @@ window.CONFIG = {
   seed: 1, // every gameplay random call reads the seeded generator (or ?seed= in the address)
   volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
   strongMult: { value: 2.6, min: 1, max: 4, step: 0.1 },       // damage against the countered element
-  weakMult: { value: 0.15, min: 0, max: 1, step: 0.05 },      // damage against the three others
+  weakMult: { value: 0.1, min: 0, max: 1, step: 0.05 },      // damage against the three others
   skyMin: { value: 700, min: 0, max: 1200, step: 50 },         // a gate closer to the crystal than this sends its rays to the farthest gate
   armor: { value: 0.5, min: 0, max: 0.9, step: 0.05 },         // share of a rapid shot's damage lost on armoured giants
   startMoney: { value: 260, min: 100, max: 1000, step: 10 }, // coins
   startLives: { value: 60, min: 1, max: 200, step: 1 },      // lives
-  hpMult: { value: 1.08, min: 0.3, max: 3, step: 0.05 },        // all enemy health
+  hpMult: { value: 1.17, min: 0.3, max: 3, step: 0.05 },        // all enemy health
+  hpLate: { value: 0.4, min: 0, max: 2, step: 0.05 },        // extra enemy health at wave 30, rising from wave 16, to answer mastered towers
   hpGrowth: { value: 1.118, min: 1, max: 1.2, step: 0.005 }, // health multiplier per wave
   rewardMult: { value: 1.3, min: 0.2, max: 3, step: 0.05 },    // coins per kill
   waveBonus: { value: 70, min: 0, max: 300, step: 5 },       // coins at the end of wave 1
@@ -25,6 +26,9 @@ window.CONFIG = {
   upCost2: { value: 0.7, min: 0.1, max: 3, step: 0.05 },     // price of level 2, share of the tower's price
   upCost3: { value: 1.2, min: 0.1, max: 4, step: 0.05 },     // price of level 3
   upCostSpec: { value: 2.4, min: 0.5, max: 8, step: 0.1 },   // price of a specialisation
+  upCostTop: { value: 3.5, min: 0.5, max: 12, step: 0.1 },     // price of mastery, the step after a specialisation
+  topDmg: { value: 2, min: 1, max: 4, step: 0.05 },        // damage multiplier of a mastered tower
+  topRange: { value: 1.1, min: 1, max: 1.5, step: 0.01 },    // range multiplier of a mastered tower
   dayHp: { value: 2, min: 0.5, max: 4, step: 0.05 },     // enemy health in the daily challenge
   reactDmg: { value: 0.6, min: 0, max: 4, step: 0.1 },         // strength of the reactions between two tower families
   reactWeak: { value: 0.15, min: 0, max: 1, step: 0.05 },   // share of a reaction kept when the second tower does not counter the enemy

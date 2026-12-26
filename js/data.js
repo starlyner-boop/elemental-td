@@ -62,6 +62,14 @@
     arbalete: { nom: 'Arbalète de caoutchouc', contre: 'foudre', type: 'rapide', cost: 105, dmg: 9, rate: 1.9, range: 175, speed: 780 },
     bobine: { nom: 'Bobine paratonnerre', contre: 'foudre', type: 'zone', cost: 200, dmg: 25, rate: 0.6, range: 230, splash: 80, fly: 0.12 },
   };
+  // What each type of tower is for, as damage multipliers. Rapid: bosses, flyers. Area: crowds and armoured giants
+  // (config armor halves rapid shots on those). all: every enemy; boss: on top of it.
+  // The report after a wave. weak: a tower did less than this share of what its price promised, next to the other towers of its
+  // element. near: road in range, as a share of a road passing right by. twice: poor waves in a row before the game says so.
+  TD.REPORT = { weak: 0.25, near: 0.55, twice: 2 };
+  // How a place is rated while a tower is held over it: road in range against the other places of the map (shares of them it must beat).
+  TD.VIEW = { good: 0.45, great: 0.8, step: 40 };
+  TD.ROLES = { rapide: { all: 1.45, boss: 1.8 }, zone: { all: 0.95, boss: 0.5 } };
   // Two final forms per tower. x*: multipliers. slow: share of speed lost, with slowT seconds. push: units
   // pushed back. burn: share of the shot's damage per second for burnT. pool: seconds a burning pool stays.
   // bounce: extra targets. multi: shots at once. heavy: extra multiplier against big enemies. guard: protects towers around.
@@ -116,9 +124,9 @@
   // event: [kind, points on the map], the world's own (TD.EVENTS). rot: turns the wheel of the waves, so that each world opens on another element.
   // pads: [x, y, kind], old stone bases that strengthen the tower standing on them.
   TD.PADS = {
-    force: { nom: 'Socle de force', txt: '+30 % de dégâts', dmg: 1.3, c: '#f0702a' },
-    vite: { nom: 'Socle de vent', txt: '+25 % de cadence', rate: 1.25, c: '#48c878' },
-    portee: { nom: 'Socle de vue', txt: '+30 % de portée', range: 1.3, c: '#4c8cec' },
+    force: { nom: 'Socle de force', txt: '+50 % de dégâts', dmg: 1.5, c: '#f0702a' },
+    vite: { nom: 'Socle de vent', txt: '+40 % de cadence', rate: 1.4, c: '#48c878' },
+    portee: { nom: 'Socle de vue', txt: '+40 % de portée', range: 1.4, c: '#4c8cec' },
   };
   TD.MAPS = {
     prairie: {
@@ -132,37 +140,37 @@
       nom: 'Canyon Brûlant', hp: 1.12, theme: 'canyon', niveau: 2, size: [1000, 620],
       paths: [[[-60, 330], [160, 330], [160, 120], [480, 120], [480, 320], [320, 320], [320, 510], [680, 510], [680, 170], [860, 170], [860, 400], [915, 400]]],
       rocks: [[75, 200, 30, 'arbres'], [270, 215, 26, 'rocher'], [585, 330, 34, 'arbres'], [770, 440, 40, 'eau'], [590, 75, 30, 'arbres'], [950, 120, 34, 'arbres'], [900, 560, 32, 'rocher'], [110, 510, 34, 'rocher']],
-      pads: [[395, 215, 'force'], [770, 290, 'vite'], [235, 420, 'portee']], event: ['rocher', [[770, 106]]],
+      pads: [[395, 215, 'force'], [544, 386, 'vite'], [235, 420, 'portee']], event: ['rocher', [[770, 106]]],
     },
     automne: {
       nom: "Spirale d'Automne", hp: 1, theme: 'automne', size: [980, 620],
       paths: [[[-60, 110], [880, 110], [880, 520], [330, 520], [330, 245], [700, 245], [700, 385], [530, 385]]],
       rocks: [[130, 330, 44, 'arbres'], [790, 330, 38, 'eau'], [430, 440, 24, 'rocher'], [75, 200, 26, 'rocher'], [150, 520, 38, 'arbres'], [600, 585, 26, 'rocher'], [240, 200, 28, 'arbres'], [945, 330, 26, 'arbres']],
-      pads: [[610, 315, 'force'], [235, 400, 'vite'], [790, 180, 'portee']], rot: 2, event: ['potiron', [[270, 580], [400, 315], [560, 185]]],
+      pads: [[610, 315, 'force'], [460, 358, 'vite'], [790, 180, 'portee']], rot: 2, event: ['potiron', [[270, 580], [400, 315], [560, 185]]],
     },
     banquise: {
       nom: 'Banquise des Deux Portes', hp: 1, theme: 'neige', niveau: 3, money: 120, size: [1000, 620],
       paths: [[[-60, 110], [290, 110], [290, 320], [560, 320], [560, 110], [790, 110], [790, 450], [910, 450]], [[-60, 520], [290, 520], [290, 320], [560, 320], [560, 110], [790, 110], [790, 450], [910, 450]]],
       rocks: [[110, 315, 46, 'eau'], [425, 100, 34, 'arbres'], [675, 400, 34, 'rocher'], [920, 230, 38, 'arbres'], [470, 480, 46, 'eau'], [640, 560, 34, 'arbres'], [180, 420, 26, 'arbres']],
-      pads: [[425, 220, 'force'], [675, 220, 'vite'], [190, 215, 'portee']], rot: 1, event: ['blizzard', []],
+      pads: [[425, 220, 'force'], [675, 220, 'vite'], [236, 302, 'portee']], rot: 1, event: ['blizzard', []],
     },
     citadelle: {
       nom: "Plateau de l'Orage", hp: 0.94, theme: 'orage', niveau: 4, money: 120, size: [1000, 640],
       paths: [[[-60, 230], [130, 230], [130, 390], [290, 390], [290, 540], [800, 540], [800, 330], [910, 330]], [[770, -60], [770, 130], [420, 130], [420, 300], [620, 300], [620, 540], [800, 540], [800, 330], [910, 330]]],
       rocks: [[240, 100, 36, 'arbres'], [520, 215, 26, 'rocher'], [420, 420, 34, 'eau'], [920, 130, 36, 'arbres'], [710, 420, 28, 'rocher'], [930, 560, 34, 'arbres'], [75, 100, 30, 'rocher'], [120, 540, 36, 'arbres']],
-      pads: [[530, 420, 'force'], [900, 450, 'vite'], [210, 300, 'portee']], rot: 3, event: ['foudre', []],
+      pads: [[530, 420, 'force'], [740, 470, 'vite'], [320, 330, 'portee']], rot: 3, event: ['foudre', []],
     },
     volcan: {
       nom: 'Cœur du Volcan', hp: 1.08, theme: 'volcan', money: 140, size: [1000, 640],
       paths: [[[-60, 170], [240, 170], [240, 410], [500, 410], [500, 170], [760, 170], [760, 360], [905, 360]], [[860, 700], [860, 520], [350, 520], [350, 285], [630, 285], [630, 170], [760, 170], [760, 360], [905, 360]]],
       rocks: [[85, 320, 40, 'eau'], [930, 180, 36, 'arbres'], [690, 445, 26, 'rocher'], [370, 80, 34, 'eau'], [945, 530, 28, 'rocher'], [140, 500, 34, 'arbres'], [85, 75, 30, 'arbres']],
-      pads: [[600, 400, 'force'], [695, 260, 'vite'], [165, 280, 'portee']], event: ['eruption', [[85, 320]]],
+      pads: [[600, 400, 'force'], [695, 260, 'vite'], [320, 246, 'portee']], event: ['eruption', [[85, 320]]],
     },
     lagon: { // the road crosses itself; the whirlpool sits on the crossing
       nom: 'Jardins Engloutis', hp: 1.1, theme: 'mer', money: 120, size: [1000, 640],
       paths: [[[-60, 130], [420, 130], [420, 500], [160, 500], [160, 310], [760, 310], [760, 130], [900, 130], [900, 440]]],
       rocks: [[590, 110, 36, 'arbres'], [60, 260, 34, 'arbres'], [290, 590, 26, 'rocher'], [610, 520, 48, 'eau'], [770, 470, 36, 'arbres'], [960, 250, 24, 'rocher'], [60, 480, 30, 'arbres'], [510, 215, 24, 'rocher'], [930, 575, 28, 'arbres'], [470, 590, 24, 'arbres']],
-      pads: [[290, 220, 'force'], [830, 285, 'vite'], [560, 405, 'portee']], rot: 1, event: ['tourbillon', [[420, 310]]],
+      pads: [[290, 220, 'force'], [544, 246, 'vite'], [560, 405, 'portee']], rot: 1, event: ['tourbillon', [[420, 310]]],
     },
   };
 
@@ -203,6 +211,8 @@
     archimage: { nom: 'Archimage', txt: 'Sorts prêts deux fois plus vite', cd: 0.5 },
     chantier: { nom: 'Grand chantier', txt: 'Améliorations 25 % moins chères', up: 0.75 },
   };
+  // A quick game: fifteen of the thirty waves, with every boss and every enemy. waves: which ones; hp, reward, xp: against the usual ones; start: coins more; gift: a gift every so many waves; fierce: waves with a bet
+  TD.QUICK = { waves: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 26, 29, 30], hp: 0.8, late: 0.5, reward: 1.5, start: 100, xp: 1.8, gift: 3, fierce: [4, 6, 8, 11, 13] };
   TD.DAY_WAVES = 20;
   // The daily challenge adds armoured giants to its waves, so rapid towers alone cannot win it. The element follows the wave's own.
   // The shape of a game: some waves hit harder than the curve, so that the middle has its scares, and the end breathes a little.
