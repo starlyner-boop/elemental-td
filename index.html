@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#28405c">
+<meta name="theme-color" content="#2f7fd8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,17 +17,16 @@
 </head>
 <body>
 <div id="app">
-  <div id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="game" aria-label="Carte"></canvas><div id="banner"></div><div id="boss"><span></span><i><b></b></i></div><div id="foe" class="box"></div><div id="spells"></div><div id="tip" role="status"></div></div>
-  <aside id="panel">
+  <div id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="game" aria-label="Carte"></canvas><div id="banner"></div>
     <div id="hud"><span class="stat" id="h-lives"></span><span class="stat" id="h-money"></span><span class="stat" id="h-wave"></span></div>
+    <div id="boss"><span></span><i><b></b></i></div><div id="spells"></div><div id="ribbon"><div id="foe"></div><div id="tip" role="status"></div><div id="hint"></div></div></div>
+  <aside id="panel">
+    <div id="keys"><button id="b-pause" aria-label="Pause"></button><button id="b-speed" aria-label="Vitesse"></button></div>
     <div id="shop"></div>
     <div id="info" hidden></div>
-    <div id="actions">
-      <button id="b-pause" aria-label="Pause"></button><button id="b-speed" aria-label="Vitesse"></button>
-      <button id="b-next"></button>
-    </div>
+    <button id="b-next"></button>
   </aside>
-  <div id="hint" class="box"></div><div id="point"></div>
+  <div id="point"></div>
   <div id="screen"></div>
   <div id="rotate"><div class="box"><p>Tourne ton appareil</p><p class="small">Le jeu se joue en paysage.</p></div></div>
 </div>
@@ -38,8 +37,13 @@
 <script src="js/sprites.js"></script>
 <script src="js/render.js"></script>
 <script src="js/gl.js"></script>
+<script src="js/meshes.js"></script>
 <script src="js/models.js"></script>
+<script src="js/sculpt.js"></script>
+<script src="js/towers.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/island.js"></script>
+<script src="js/art.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/main.js"></script>
 </body>

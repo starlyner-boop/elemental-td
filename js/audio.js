@@ -1,7 +1,7 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Sound, all synthesised: chip music (original tunes, one pair per map) and effects. Starts on the first touch.
 (function (root) {
-  const TD = root.TD; let ac = null, master, mus, fxg, echo, noiseBuf, waves, mode = null, bar = 0, nextT = 0, last = {};
+  const TD = root.TD; let pan = null, tune = 1,  ac = null, master, mus, fxg, room, echo, noiseBuf, waves, mode = null, bar = 0, nextT = 0, last = {};
   const A = TD.audio = { music: true, sfx: true, muted: false, danger: false };
   const vol = () => root.CONFIG.volume.value;
   function build() {
@@ -10,6 +10,8 @@
     mus.connect(master); fxg.connect(master); const up = ac.createGain(); up.gain.value = 2.1 / 4; // then a soft ceiling: never past full scale
     const soft = ac.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) cv[i] = Math.tanh((i / 512 - 1) * 4) * 0.93; soft.curve = cv;
     master.connect(lim).connect(up).connect(soft).connect(ac.destination);
+    // the open air around the effects: a short soft tail
+    { const n = ac.sampleRate * 0.55 | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let q = 5, lp = 0; for (let i = 0; i < n; i++) { q = (q * 16807) % 2147483647; lp += (q / 1073741823 - 1 - lp) * 0.35; d[i] = lp * Math.pow(1 - i / n, 3.2); } room = ac.createConvolver(); room.buffer = b; const w = ac.createGain(); w.gain.value = 0.5; room.connect(w).connect(fxg); }
     // a short echo behind the melody
     echo = ac.createDelay(1); echo.delayTime.value = 0.21; const fb = ac.createGain(), wet = ac.createGain(); fb.gain.value = 0.28; wet.gain.value = 0.3; echo.connect(fb).connect(echo); echo.connect(wet).connect(mus);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate); const d = noiseBuf.getChannelData(0); let s = 7; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823 - 1; }
@@ -23,9 +25,10 @@
       if (ac.state === 'suspended') ac.resume();
     } catch { ac = null; }
   };
-  A.apply = () => { if (!ac) return; master.gain.value = A.muted ? 0 : vol(); mus.gain.value = A.music ? 0.72 : 0; fxg.gain.value = A.sfx ? 1.7 : 0; };
+  A.apply = () => { if (!ac) return; master.gain.value = A.muted ? 0 : vol(); mus.gain.value = A.music ? 0.6 : 0; fxg.gain.value = A.sfx ? 3 : 0; };
   A.sleep = on => { if (ac && ac.suspend) on ? ac.suspend() : ac.resume(); };
   function voice(out, f, t, dur, type, v, slide = 0, vib = 0) {
+    if (out === fxg) v *= 0.6;
     const o = ac.createOscillator(), g = ac.createGain(); if (typeof type === 'number') o.setPeriodicWave(waves[type]); else o.type = type;
     o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + dur);
     if (vib) for (let q = t + 0.18; q < t + dur; q += 0.045) o.frequency.linearRampToValueAtTime(f * (Math.round((q - t) / 0.045) % 2 ? 1 + vib : 1 - vib), q);
@@ -85,39 +88,63 @@
   };
   /** For the sound check: draws a tune or an effect into a buffer, faster than real time. */
   A.render = async (what, sec) => {
-    const keep = [ac, master, mus, fxg, echo, noiseBuf, waves]; ac = new OfflineAudioContext(1, 44100 * sec, 44100); last = {}; build();
+    const keep = [ac, master, mus, fxg, room, echo, noiseBuf, waves]; ac = new OfflineAudioContext(1, 44100 * sec, 44100); last = {}; build();
     if (TUNES[what]) { let t = 0.05, n = 0; while (t < sec) t += playBar(TUNES[what], n++, t); } else for (const ev of [].concat(what)) A.on(ev);
-    const b = await ac.startRendering(); [ac, master, mus, fxg, echo, noiseBuf, waves] = keep; return b;
+    const b = await ac.startRendering(); [ac, master, mus, fxg, room, echo, noiseBuf, waves] = keep; return b;
   };
 
   /** Plays an effect; gap keeps crowds from piling the same sound up. */
   function once(k, gap) { const n = ac.currentTime; if (last[k] != null && n - last[k] < gap) return false; last[k] = n; return true; }
   const seq = (fs, d, type, v, gap) => fs.forEach((f, i) => voice(fxg, f, ac.currentTime + i * gap, d, type, v));
   const KILL = { feu: [330, 260, 0.25], glace: [990, -420, 'triangle'], vent: [560, 480, 'sine'], foudre: [760, -560, 0.125] };
+  // Effects are layered like real ones: a click, a body, a tail. Each plays from its place on the map, never twice at the same pitch.
+  const out = () => pan || fxg;
+  /** A pitched body that falls from f0 to f1. */
+  function body(t, f0, f1, dur, v, type = 'sine') { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0 * tune, t); o.frequency.exponentialRampToValueAtTime(f1 * tune, t + dur * 0.7); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g).connect(out()); o.start(t); o.stop(t + dur + 0.02); return g; }
+  /** Filtered noise whose filter sweeps from f0 to f1. */
+  function air(t, dur, v, f0, f1, q = 0.8, type = 'bandpass', wet = 0) { const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0 * tune, t); f.frequency.exponentialRampToValueAtTime(f1 * tune, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); s.connect(f).connect(g).connect(out()); if (wet && room) { const w = ac.createGain(); w.gain.value = wet; g.connect(w).connect(room); } s.start(t, (tune * 7919 % 1) * 0.3); s.stop(t + dur + 0.02); }
+  const click = (t, v, f = 3200) => air(t, 0.018, v, f, f * 0.6, 0.7);
   const SHOT = {
-    lance: t => voice(fxg, 700, t, 0.09, 'triangle', 0.07, -300), geyser: t => { voice(fxg, 160, t, 0.16, 'sine', 0.2, 260); noise(fxg, t, 0.14, 0.05, 2600); },
-    cracheur: t => noise(fxg, t, 0.12, 0.07, 1300), mortier: t => { voice(fxg, 130, t, 0.14, 'sine', 0.26, -80); noise(fxg, t, 0.1, 0.1, 700); },
-    fronde: t => voice(fxg, 480, t, 0.08, 'triangle', 0.1, -260), catapulte: t => { voice(fxg, 210, t, 0.12, 'triangle', 0.18, -120); noise(fxg, t + 0.03, 0.05, 0.05, 2400); },
-    arbalete: t => voice(fxg, 330, t, 0.1, 0.25, 0.07, 330), bobine: t => { voice(fxg, 1500, t, 0.1, 0.125, 0.05, -1200); noise(fxg, t, 0.07, 0.05, 5000); },
+    lance: t => { air(t, 0.1, 0.22, 2600, 900, 1.6); body(t, 620, 240, 0.08, 0.1); },
+    geyser: t => { body(t, 90, 210, 0.2, 0.3); air(t, 0.32, 0.26, 700, 3400, 1.1, 'bandpass', 0.3); },
+    cracheur: t => { air(t, 0.17, 0.34, 420, 1500, 0.9); body(t, 170, 95, 0.12, 0.16); },
+    mortier: t => { click(t, 0.3, 1800); body(t, 190, 42, 0.3, 0.62); air(t, 0.24, 0.34, 900, 160, 0.6, 'lowpass', 0.6); },
+    fronde: t => { body(t, 520, 190, 0.07, 0.17, 'triangle'); air(t, 0.1, 0.13, 1500, 3000, 2.2); },
+    catapulte: t => { click(t, 0.26, 1300); body(t, 240, 110, 0.12, 0.28, 'triangle'); air(t + 0.03, 0.26, 0.17, 500, 1500, 1.6); },
+    arbalete: t => { click(t, 0.22, 2600); body(t, 330, 205, 0.11, 0.2, 'triangle'); body(t, 988, 660, 0.06, 0.05, 'triangle'); },
+    bobine: t => { for (let i = 0; i < 4; i++) air(t + i * 0.022, 0.03, 0.28 - i * 0.05, 5200 - i * 700, 2400, 1.4); body(t, 1300, 160, 0.13, 0.08, 'sawtooth'); },
+  };
+  const BLAST = {
+    mortier: t => { click(t, 0.4, 1500); body(t, 150, 34, 0.42, 0.75); air(t, 0.5, 0.55, 1900, 140, 0.5, 'lowpass', 0.8); },
+    catapulte: t => { body(t, 120, 38, 0.32, 0.72); click(t, 0.4, 1000); for (const [d, f] of [[0.05, 900], [0.11, 1300], [0.17, 760]]) air(t + d, 0.05, 0.16, f, f * 0.6, 3); air(t, 0.3, 0.3, 700, 150, 0.6, 'lowpass', 0.6); },
+    geyser: t => { air(t, 0.42, 0.42, 3000, 500, 0.7, 'bandpass', 0.6); body(t, 210, 70, 0.22, 0.36); for (let i = 0; i < 3; i++) body(t + 0.09 + i * 0.05, 700 + i * 260, 1100 + i * 300, 0.05, 0.05); },
+    bobine: t => { air(t, 0.16, 0.36, 6000, 1200, 0.8, 'bandpass', 0.6); body(t, 210, 52, 0.2, 0.36); },
+    cracheur: t => { body(t, 130, 45, 0.24, 0.42); air(t, 0.3, 0.32, 1200, 220, 0.6, 'lowpass', 0.5); },
+  };
+  const DIE = { // a cartoon pop, then the element's own colour
+    feu: (t, b) => { air(t, 0.16 * b, 0.2, 1700, 300, 0.8); }, glace: t => { for (const [d, f] of [[0, 2100], [0.03, 2800], [0.07, 2400]]) body(t + d, f, f * 0.94, 0.09, 0.06, 'triangle'); },
+    vent: (t, b) => { air(t, 0.24 * b, 0.2, 700, 2800, 2.6); }, foudre: t => { for (let i = 0; i < 3; i++) air(t + i * 0.025, 0.03, 0.2, 4800, 2000, 1.2); },
   };
   A.on = ev => {
-    if (!ac || A.muted || !A.sfx) return; const t = ac.currentTime;
+    if (!ac || A.muted || !A.sfx) return; const t = ac.currentTime; tune = 0.93 + Math.random() * 0.14; pan = null;
+    if (ev.x != null && ac.createStereoPanner && /^(fire|blast|kill|hit|break|boom|build|shock)$/.test(ev.k)) { pan = ac.createStereoPanner(); pan.connect(fxg); pan.pan.value = Math.max(-0.6, Math.min(0.6, (ev.x / (A.span || 1280) - 0.5) * 1.3)); }
     switch (ev.k) {
-      case 'tap': if (once('tap', 0.04)) voice(fxg, 880, t, 0.045, 0.25, 0.05, 200); break;
+      case 'tap': if (once('tap', 0.04)) { click(t, 0.13, 2300); body(t, 420, 640, 0.05, 0.12, 'triangle'); } break;
       case 'no': seq([220, 175], 0.09, 0.25, 0.08, 0.08); break;
       case 'fire': if (once('f' + ev.tower, 0.11)) SHOT[ev.tower](t); break;
-      case 'blast': if (once('blast', 0.08)) { noise(fxg, t, 0.22, 0.2, ev.tower === 'geyser' ? 2400 : 900); if (ev.tower !== 'geyser') voice(fxg, 95, t, 0.16, 'sine', 0.2, -45); } break;
-      case 'kill': if (ev.gold) seq([784, 988, 1175, 1568], 0.12, 0.25, 0.1, 0.06); if (once('kill', 0.05)) { const [f, s, w] = KILL[ev.el] || KILL.feu, big = ev.r > 25 ? 0.6 : 1; voice(fxg, f * big, t, big < 1 ? 0.2 : 0.1, w, big < 1 ? 0.12 : 0.07, s * big); if (big < 1) noise(fxg, t, 0.2, 0.12, 700); } break;
-      case 'leak': voice(fxg, 220, t, 0.42, 0.25, 0.18, -140); noise(fxg, t, 0.2, 0.14, 1200); break;
-      case 'build': voice(fxg, 180, t, 0.09, 0.5, 0.14, -80); voice(fxg, 440, t + 0.07, 0.1, 0.25, 0.09, 120); break;
+      case 'blast': if (once('b' + ev.tower, 0.09)) (BLAST[ev.tower] || BLAST.cracheur)(t); break;
+      case 'hit': if (ev.armor) { if (once('tink', 0.1)) { body(t, 2300, 2150, 0.07, 0.06, 'triangle'); click(t, 0.1, 4200); } } else if (once('hit', 0.06)) { click(t, ev.strong ? 0.17 : 0.09, ev.strong ? 2100 : 1300); body(t, ev.strong ? 300 : 210, 120, 0.05, ev.strong ? 0.14 : 0.08); } break;
+      case 'kill': if (ev.gold) seq([784, 988, 1175, 1568], 0.12, 0.25, 0.1, 0.06); if (once('kill', 0.05)) { const b = ev.r > 25 ? 1.8 : 1; body(t, 260 / b, 760 / b, 0.09 * b, 0.24, 'triangle'); click(t, 0.24, 2400 / b); (DIE[ev.el] || DIE.feu)(t, b); if (b > 1) { body(t, 130, 40, 0.34, 0.55); air(t, 0.32, 0.3, 1300, 180, 0.6, 'lowpass', 0.8); } } break;
+      case 'leak': voice(fxg, 220, t, 0.42, 0.25, 0.18, -140); noise(out(), t, 0.2, 0.14, 1200); break;
+      case 'build': click(t, 0.34, 1200); body(t, 150, 48, 0.24, 0.6); air(t, 0.2, 0.2, 900, 240, 0.7, 'lowpass', 0.5); voice(fxg, 523, t + 0.09, 0.09, 'triangle', 0.09); voice(fxg, 784, t + 0.16, 0.13, 'triangle', 0.09); break;
       case 'sell': seq([660, 880, 1100], 0.07, 0.25, 0.08, 0.05); break;
       case 'upgrade': seq(ev.spec == null ? [392, 523, 659] : [392, 523, 659, 784, 1047, 1319], 0.13, 0.25, 0.11, 0.065); break;
       case 'wave': seq([392, 392, 587], 0.16, 0.25, 0.09, 0.11); break;
       case 'clear': seq(ev.early ? [587, 784, 1175] : [523, 659, 784, 1047], 0.15, 0.25, 0.1, 0.08); break;
-      case 'break': noise(fxg, t, 0.18, 0.2, 5000); seq([1800, 1400, 1000], 0.05, 'triangle', 0.06, 0.03); break;
+      case 'break': noise(out(), t, 0.18, 0.2, 5000); seq([1800, 1400, 1000], 0.05, 'triangle', 0.06, 0.03); break;
       case 'shock': voice(fxg, 1200, t, 0.25, 0.125, 0.09, -1000); break;
-      case 'react': if (once('react', 0.12)) { voice(fxg, 520, t, 0.16, 0.5, 0.09, 700); noise(fxg, t, 0.16, 0.12, 3200); } break;
-      case 'boom': noise(fxg, t, 0.6, 0.45, 500); voice(fxg, 110, t, 0.5, 'sine', 0.4, -70); break;
+      case 'react': if (once('react', 0.12)) { voice(fxg, 520, t, 0.16, 0.5, 0.09, 700); noise(out(), t, 0.16, 0.12, 3200); } break;
+      case 'boom': click(t, 0.5, 900); body(t, 130, 28, 0.8, 0.9); air(t, 0.9, 0.7, 2600, 90, 0.5, 'lowpass', 1); break;
       case 'spell': seq([440, 660, 880], 0.16, 'triangle', 0.18, 0.05); break;
       case 'rebirth': case 'phase': seq([262, 392, 523, 784], 0.2, 0.125, 0.12, 0.06); break;
       case 'boss': seq([110, 104, 110, 87], 0.28, 0.25, 0.2, 0.24); break;

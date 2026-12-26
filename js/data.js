@@ -92,11 +92,11 @@
   };
   TD.MAPS = {
     prairie: {
-      nom: 'Prairie des Quatre Vents', hp: 0.88, // the first map is the gentlest
-      paths: [[[-60, 160], [280, 160], [280, 400], [120, 400], [120, 600], [520, 600], [520, 240], [760, 240], [760, 520], [1000, 520], [1000, 200], [1180, 200]]],
+      nom: 'Prairie des Quatre Vents', hp: 0.96, size: [920, 600], // the first map is the gentlest; size: smaller than the others, so everything shows bigger
+      paths: [[[-60, 130], [300, 130], [300, 310], [110, 310], [110, 490], [510, 490], [510, 190], [750, 190], [750, 430], [835, 430]]],
       // kind: arbres | rocher | eau
-      rocks: [[400, 90, 44, 'arbres'], [640, 420, 46, 'eau'], [1130, 610, 60, 'arbres'], [880, 90, 40, 'rocher'], [60, 270, 40, 'arbres'], [1160, 380, 36, 'rocher'], [650, 90, 38, 'arbres']],
-      pads: [[420, 420, 'force'], [880, 330, 'vite'], [640, 330, 'portee']],
+      rocks: [[410, 70, 36, 'arbres'], [635, 480, 46, 'eau'], [860, 80, 42, 'arbres'], [630, 72, 30, 'rocher'], [48, 225, 30, 'arbres'], [860, 550, 34, 'arbres']],
+      pads: [[410, 330, 'force'], [630, 320, 'vite'], [210, 400, 'portee']],
     },
     canyon: {
       nom: 'Canyon Brûlant', hp: 0.92, theme: 'canyon', niveau: 2,
