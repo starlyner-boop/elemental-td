@@ -13,6 +13,7 @@
 
   Object.assign(TD.THEMES, {
     automne: { g: ['#dcc470', '#d0b864', '#b09444', '#ecd890'], road: ['#c8a078', '#b88c64', '#8c6444', '#dcb890'], edge: '#947c3c', flower: ['#e06030', '#f0a030', '#c03828'], tree: 4, water: ['#3c7cc0', '#68b0f0', '#c8ecff', '#c8a078'] },
+    mer: { g: ['#6cc4b8', '#60b8b0', '#409890', '#98e0cc'], road: ['#f0e0b0', '#e0cc98', '#b09868', '#fcf0cc'], edge: '#2c7484', flower: ['#ff7ca4', '#ffb03c', '#f0f8ff'], tree: 3, water: ['#103c78', '#1c6cb0', '#8cf0ff', '#409890'] },
     volcan: { g: ['#6c5862', '#64505a', '#4c3c48', '#80707a'], road: ['#b09c98', '#a08c88', '#705c5a', '#c8b4ac'], edge: '#443440', flower: null, tree: 5, water: ['#c03818', '#f07830', '#ffd860', '#443440'] },
   });
 
@@ -79,6 +80,7 @@
     event(sim, g) {
       const k = sim.evK, v = sim.ev, t = this.t, at = sim.evAt.map(q => [q[0] * K, q[1] * K]), arrow = (x, y) => { y -= Math.abs(Math.sin(t * 5)) * 3; for (let i = 0; i < 5; i++) { g.fillStyle = '#ffd23c'; g.fillRect(Math.round(x - 4 + i), Math.round(y + i), 9 - i * 2, 1); } g.fillRect(Math.round(x - 1), Math.round(y - 4), 3, 4); }; if (!k) return;
       if (k === 'papillon' && v.fly && v.fly.x != null) { const x = v.fly.x * K, y = v.fly.y * K - 16, w = 2 + Math.abs(Math.sin(t * 14)) * 5; this.disc(x - w, y, 4, '#ffb01c'); this.disc(x + w, y, 4, '#ffd23c'); g.fillStyle = '#7a4a0c'; g.fillRect(Math.round(x), Math.round(y - 4), 1, 9); }
+      if (k === 'tourbillon') { const [x, y] = at[0], r = v.left > 0 ? 20 : v.wait ? 7 : 13; this.ring(x, y, r + Math.sin(t * 6) * 2, '#8cf0ff', 'rgba(16,60,120,.45)'); if (!v.wait && sim.active) arrow(x, y - 20); }
       if (k === 'rocher') { const rock = (x, y) => { this.disc(x, y, 12, '#5a2c1c'); this.disc(x, y, 11, '#a85c38'); this.disc(x - 3, y - 4, 5, '#d08858'); }; if (!v.wait) { rock(at[0][0], at[0][1] - 5); if (sim.active) arrow(at[0][0], at[0][1] - 26); } if (v.d != null) rock(v.x * K, v.y * K - 5); }
       if (k === 'potiron') v.age.forEach((a, i) => { const [x, y] = at[i], r = 2 + a * 2.6; this.disc(x, y, r + 1, '#7a3408'); this.disc(x, y, r, a ? '#f0842c' : '#58a03c'); if (a) { g.fillStyle = '#58a03c'; g.fillRect(Math.round(x - 1), Math.round(y - r - 3), 3, 3); } if (a === 3) arrow(x, y - 22); });
       for (const o of sim.towers) { const x = o.x * K, y = o.y * K; if (o.ice > 0 && o.stun > 0) { g.globalAlpha = 0.6; g.fillStyle = '#b8ecfc'; g.fillRect(Math.round(x - 11), Math.round(y - 22), 22, 26); g.globalAlpha = 1; for (let i = 0; i < o.ice; i++) { g.fillStyle = '#ffffff'; g.fillRect(Math.round(x - 7 + i * 5), Math.round(y - 28), 3, 3); } arrow(x, y - 38); } if (o.over > 0 || o.id === v.mark) this.ring(x, y, o.over > 0 ? 13 : 11 + v.left * 5, '#ffe95c', 'rgba(255,233,92,.18)'); }
@@ -133,7 +135,7 @@
       for (let i = 0; i < n; i++) if (i % 4 < 2) { const a = (i + o * 4) / n * Math.PI * 2; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
     }
     burst(x, y, cols, n, v, life = 0.4, up = 0) { for (let i = 0; i < n && this.parts.length < (this.lite ? 80 : 260); i++) { const a = Math.random() * 6.28, s = v * (0.4 + Math.random() * 0.6); this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - up, t: life * (0.6 + Math.random() * 0.4), c: cols[i % cols.length], s: Math.random() < 0.4 ? 2 : 1 }); } }
-    label(s, x, y, c, big) { if (this.texts.length < (this.lite ? 10 : 24) && !this.texts.some(q => q.s === s && Math.abs(q.x - x) < 26 && Math.abs(q.y - y) < 14)) this.texts.push({ s, x, y, c, t: big ? 1.1 : 0.7 }); }
+    label(s, x, y, c, big) { s = TD.tr(s); if (this.texts.length < (this.lite ? 10 : 24) && !this.texts.some(q => q.s === s && Math.abs(q.x - x) < 26 && Math.abs(q.y - y) < 14)) this.texts.push({ s, x, y, c, t: big ? 1.1 : 0.7 }); }
 
     /** Turns the simulation's events into effects. */
     react(ev) {
@@ -226,6 +228,9 @@
       if (e.boost > 0) for (let i = 0; i < 3; i++) { g.fillStyle = '#ffffff'; g.fillRect(x - e.flip * (s.width / 2 + 2 + i * 3), y - 3 - i * 4, 4, 1); }
       if (e.slowT > 0) for (let i = 0; i < 3; i++) { g.fillStyle = i ? '#e4fbff' : '#7cc8f0'; g.fillRect(x - 7 + i * 6, y - fly - ((this.t * 14 + i * 5) % 9 | 0), 2, 2); }
       if (e.burnT > 0) for (let i = 0; i < 3; i++) { g.fillStyle = i % 2 ? '#88bcff' : '#4c8cec'; g.fillRect(x - 6 + i * 5, y - fly - s.height * 0.4 - ((this.t * 22 + i * 4) % 9 | 0), 2, 3); }
+      if (e.hot) for (let i = 0; i < 3; i++) { g.fillStyle = i ? '#ffa03c' : '#ff5a24'; g.fillRect(x - 6 + i * 5, y - fly - s.height - ((this.t * 20 + i * 4) % 6 | 0), 3, 4); }
+      if (e.foamT > 0) for (let i = 0; i < 3; i++) { g.fillStyle = '#ffffff'; g.fillRect(x - 8 + i * 7, y - fly - ((this.t * 12 + i * 7) % s.height | 0), 3, 3); }
+      if (e.bub > 0) { g.strokeStyle = '#a8f8ff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - fly - s.height * 0.45, s.height * 0.68, 0, 7); g.stroke(); }
       if (e.stun > 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; g.fillStyle = '#ffe95c'; g.fillRect(Math.round(x + Math.cos(a) * 9), Math.round(y - fly - s.height + Math.sin(a) * 3), 2, 2); }
       if (this.symbols) { const m = TD.elementSprite(e.el), q = y - s.height - fly - 13 - (e.gold ? 6 : 0); g.fillStyle = 'rgba(32,40,64,.75)'; g.fillRect(x - 6, q - 1, 12, 12); g.drawImage(m, x - 5, q, 10, 10); }
       if (e.hp < e.max && !def.boss) this.bar(x, y - s.height - fly - 4, e.r > 25 ? 26 : 14, e.hp / e.max);

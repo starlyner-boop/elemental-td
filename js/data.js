@@ -84,6 +84,7 @@
     mira: { nom: 'Mira', titre: 'Renarde archère', hero: true, type: 'rapide', stars: 4, dmg: 7, rate: 1.5, range: 235, speed: 900, sky: 2, txt: 'Tire de très loin, deux fois plus fort sur les volants', power: { nom: 'Volée de flèches', txt: "12 flèches sur les ennemis les plus avancés", cd: 28, n: 12, x: 4 } },
     ulule: { nom: 'Ulule', titre: 'Chouette des vents', hero: true, type: 'rapide', stars: 9, dmg: 5.5, rate: 1.2, range: 175, speed: 560, slow: 0.25, slowT: 1.4, aura: 150, auraX: 1.12, txt: 'Ralentit, et les tours proches tirent 12 % plus vite', power: { nom: 'Grand vent', txt: 'Repousse tous les ennemis', cd: 36, push: 170, slow: 0.4, for: 3 } },
     pepin: { nom: 'Pépin', titre: 'Écureuil alchimiste', hero: true, type: 'zone', stars: 14, dmg: 13.5, rate: 0.55, range: 205, splash: 70, fly: 0.6, coins: [6, 3], txt: 'Lance des fioles et rapporte des pièces à chaque vague', power: { nom: "Pluie d'or", txt: 'Les ennemis rapportent double', cd: 42, x: 2, for: 9 } },
+    lilou: { nom: 'Lilou', titre: 'Loutre aux bulles', hero: true, type: 'rapide', stars: 18, dmg: 4.5, rate: 1, range: 195, speed: 430, splash: 46, foam: 1.2, foamT: 3, txt: 'Ses bulles savonnent : toutes les tours font 20 % de dégâts en plus', power: { nom: 'Grandes bulles', txt: 'Enferme les 6 ennemis de tête, puis tout éclate', cd: 34, bub: 6, for: 2.6, pop: 80, x: 4 } },
   };
   // Each pair of towers shares a family; two families on one enemy react. x: damage of both hits together.
   TD.FAMILY = { feu: 'eau', glace: 'braise', vent: 'roc', foudre: 'gomme' }; // by the element the tower counters
@@ -104,6 +105,7 @@
     potiron: { nom: 'Potirons', txt: 'ils grossissent à chaque vague, touche-les bien mûrs, avant la vague de trop', gain: [0, 8, 20, 42], start: [2, 1, 0] },
     blizzard: { nom: 'Blizzard', txt: 'une tour gèle, touche-la trois fois pour briser la glace', from: 3, every: 14, taps: 3, for: 8 },
     foudre: { nom: 'Coup de foudre', txt: 'la foudre va charger une tour, touche celle que tu préfères', from: 2, every: 16, warn: 3.2, for: 8, x: 1.8 },
+    tourbillon: { nom: 'Tourbillon', txt: 'touche-le pendant une vague, il aspire et retient tout le monde, sauf les boss', first: 2, rest: 2, hold: 4, r: 235, pull: 210 },
     eruption: { nom: 'Cratère', txt: 'plein, il pleut du feu si tu le touches ; sinon il crache sur tes tours', need: 52, hold: 12, bombs: 6, dmg: 44, r: 82, hits: 3, stun: 4 },
   };
   TD.SKY = 52;       // how high a flyer is drawn above the ground
@@ -156,6 +158,12 @@
       rocks: [[85, 320, 40, 'eau'], [930, 180, 36, 'arbres'], [690, 445, 26, 'rocher'], [370, 80, 34, 'eau'], [945, 530, 28, 'rocher'], [140, 500, 34, 'arbres'], [85, 75, 30, 'arbres']],
       pads: [[600, 400, 'force'], [695, 260, 'vite'], [165, 280, 'portee']], event: ['eruption', [[85, 320]]],
     },
+    lagon: { // the road crosses itself; the whirlpool sits on the crossing
+      nom: 'Jardins Engloutis', hp: 1.1, theme: 'mer', money: 120, size: [1000, 640],
+      paths: [[[-60, 130], [420, 130], [420, 500], [160, 500], [160, 310], [760, 310], [760, 130], [900, 130], [900, 440]]],
+      rocks: [[590, 110, 36, 'arbres'], [60, 260, 34, 'arbres'], [290, 590, 26, 'rocher'], [610, 520, 48, 'eau'], [770, 470, 36, 'arbres'], [960, 250, 24, 'rocher'], [60, 480, 30, 'arbres'], [510, 215, 24, 'rocher'], [930, 575, 28, 'arbres'], [470, 590, 24, 'arbres']],
+      pads: [[290, 220, 'force'], [830, 285, 'vite'], [560, 405, 'portee']], rot: 1, event: ['tourbillon', [[420, 310]]],
+    },
   };
 
   // The player's spells. cd: seconds of battle before the next use. Damage grows with the wave like health does.
@@ -197,7 +205,30 @@
   };
   TD.DAY_WAVES = 20;
   // The daily challenge adds armoured giants to its waves, so rapid towers alone cannot win it. The element follows the wave's own.
-  TD.DAY_GIANTS = { from: 4, every: 2, n: 1, per: 4, gap: 2.4, delay: 4 };
+  // The shape of a game: some waves hit harder than the curve, so that the middle has its scares, and the end breathes a little.
+  TD.PEAKS = { 10: 1.5, 15: 1.3, 18: 1.2, 20: 1.5, 23: 1.15, 27: 0.95, 28: 0.88, 30: 0.92 };
+  // A bet offered before some waves: hardier enemies, and a prize when no life is lost. coins: fixed part, and part by wave. wait: extra seconds to decide when waves start by themselves.
+  TD.FIERCE = { waves: [7, 9, 12, 14, 17, 19, 22, 24], hp: 2, coins: [60, 14], wait: 3 };
+  // The crystal's gifts: every few waves, three are drawn and one is kept for the whole game (not in the daily challenge).
+  // Fields multiply: dmg, rate, range, splash (towers of a fam or type, or the guardian), coins, react, cd, up. now: coins by wave, or lives, at once.
+  TD.GIFT = { every: 5, show: 3, hp: 0.045, most: 5 }; // hp: how much hardier enemies get for each gift offered so far, at most that many times
+  TD.GIFTS = {
+    source: { nom: 'Source vive', txt: 'Tours contre le feu : 25 % de dégâts en plus', fam: 'feu', dmg: 1.25 },
+    braise: { nom: 'Braise ardente', txt: 'Tours contre la glace : 25 % de dégâts en plus', fam: 'glace', dmg: 1.25 },
+    roche: { nom: 'Roche dure', txt: 'Tours contre le vent : 25 % de dégâts en plus', fam: 'vent', dmg: 1.25 },
+    isolant: { nom: 'Gros isolant', txt: 'Tours contre la foudre : 25 % de dégâts en plus', fam: 'foudre', dmg: 1.25 },
+    cadence: { nom: 'Mains lestes', txt: 'Les tours rapides tirent 15 % plus vite', type: 'rapide', rate: 1.15, pic: 'rapide' },
+    souffle: { nom: 'Gros boum', txt: 'Les tours de zone frappent 18 % plus large', type: 'zone', splash: 1.18, pic: 'zone' },
+    vue: { nom: 'Longue-vue', txt: 'Toutes les tours voient 10 % plus loin', range: 1.1, pic: 'target' },
+    outils: { nom: 'Bons outils', txt: 'Améliorations 10 % moins chères', up: 0.9, pic: 'up' },
+    poches: { nom: 'Poches pleines', txt: 'Les ennemis donnent 15 % de pièces en plus', coins: 1.15, pic: 'sac' },
+    coffre: { nom: 'Coffre au trésor', now: { coins: 40 }, pic: 'coin' },
+    eclat: { nom: 'Éclat de vie', now: { lives: 15 }, pic: 'heart' },
+    potion: { nom: 'Potion vive', txt: 'Réactions 35 % plus fortes', react: 1.35, pic: 'fiole' },
+    grimoire: { nom: 'Vieux grimoire', txt: 'Sorts et pouvoir prêts 20 % plus vite', cd: 0.8, pic: 'livre' },
+    ami: { nom: 'Fier compagnon', txt: 'Ton gardien fait 50 % de dégâts en plus', hero: true, dmg: 1.5 },
+  };
+  TD.DAY_GIANTS = { from: 4, every: 1, n: 1, per: 5, gap: 2.4, delay: 4 };
   /** The challenge of a date (YYYY-MM-DD): the same for everyone, without any server. */
   TD.daily = date => {
     let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const pick = a => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return a[h % a.length]; };

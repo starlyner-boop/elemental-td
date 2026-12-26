@@ -5,7 +5,7 @@
   // n: how much is needed. num: the counter to read, or of: where the saved progress already tells it.
   TD.FEATS = {
     victoire: { nom: 'Première victoire', txt: 'Gagne une carte', n: 1, of: s => sum(s.stars, v => v > 0), pic: 'star' },
-    monde: { nom: 'Tour du monde', txt: 'Gagne les six cartes', n: 6, of: s => sum(s.stars, v => v > 0), pic: 'flag' },
+    monde: { nom: 'Tour du monde', txt: 'Gagne six cartes', n: 6, of: s => sum(s.stars, v => v > 0), pic: 'flag' },
     dur: { nom: 'Main de fer', txt: 'Gagne deux cartes en Difficile', n: 2, of: s => sum(s.stars, v => v > 2), pic: 'medal' },
     cauchemar: { nom: 'Cauchemar', txt: 'Gagne une carte en Cauchemar', n: 1, of: s => sum(s.crowns, v => v), pic: 'crown' },
     parfait: { nom: 'Cristal intact', txt: 'Gagne une carte sans perdre une vie', n: 1, num: 'parfait', pic: 'heart' },
@@ -24,6 +24,9 @@
     glace: { nom: 'Brise-glace', txt: 'Libère quinze tours gelées', n: 15, num: 'libre', prop: 'glacon' },
     foudre: { nom: 'Paratonnerre', txt: 'Fais tomber la foudre sur quinze tours', n: 15, num: 'charge', pic: 'surcharge' },
     volcan: { nom: 'Maître du volcan', txt: 'Déclenche huit éruptions', n: 8, num: 'eruption', pic: 'meteore' },
+    corsee: { nom: 'Sang-froid', txt: 'Réussis dix vagues corsées', n: 10, num: 'corsee', pic: 'feu' },
+    cadeaux: { nom: 'Boîte à merveilles', txt: 'Reçois tous les cadeaux du cristal', n: 0, of: s => Object.keys(TD.GIFTS).filter(k => (s.gifts || []).includes(k)).length, all: 'GIFTS', pic: 'sac' },
+    lagon: { nom: 'Grand plongeon', txt: 'Lance dix fois le tourbillon', n: 10, num: 'aspire', prop: 'perle' },
   };
   // How the towers are dressed. The colour of a family never changes: it says what a tower beats. need: feats to have.
   TD.LOOKS = {
@@ -34,12 +37,23 @@
     volcan: { nom: 'Cœur de braise', need: 14, stone: '#564450', trim: '#ff8a2c', txt: 'Obsidienne et lave' },
     royal: { nom: 'Or royal', need: 18, stone: '#ffd262', trim: '#fff2b0', txt: 'Pour qui a presque tout fait' },
   };
+  // What the guardians wear. The first is theirs from the start; the others come after TD.SUIT_WINS games won with that guardian.
+  TD.SUIT_WINS = [0, 1, 3];
+  TD.SUITS = {
+    rocco: [{ nom: 'Écharpe rouge' }, { nom: 'Grand froid' }, { nom: 'Champion' }],
+    mira: [{ nom: 'Cape verte' }, { nom: 'Nuit bleue' }, { nom: 'Reine des bois' }],
+    ulule: [{ nom: 'Cape violette' }, { nom: 'Grand sorcier' }, { nom: 'Soleil levant' }],
+    pepin: [{ nom: 'Apprenti' }, { nom: 'Pâtissier' }, { nom: 'Haut-de-forme' }],
+    lilou: [{ nom: 'Gilet turquoise' }, { nom: 'Capitaine' }, { nom: 'Perle rare' }],
+  };
+  /** How many outfits a guardian owns after so many wins. */
+  TD.suitsFor = wins => TD.SUIT_WINS.filter(n => (wins || 0) >= n).length;
   /** Counts what just happened in a game. num: the player's counters. Returns true when one moved. */
   TD.tally = (num, ev, sim) => {
     const up = (k, n = 1) => { num[k] = (num[k] || 0) + n; return true; };
     if (ev.k === 'kill') { up('kills'); if (ev.boss) up('boss'); if (ev.foe === 'voleur') up('voleurs'); return true; }
-    if (ev.k === 'pair') return up('paires');
-    if (ev.k === 'evt' && ['attrape', 'roule', 'cueille', 'libre', 'charge', 'eruption'].includes(ev.what)) return up(ev.what);
+    if (ev.k === 'pair') return up('paires'); if (ev.k === 'fierce') return ev.won ? up('corsee') : false;
+    if (ev.k === 'evt' && ['attrape', 'roule', 'cueille', 'libre', 'charge', 'eruption', 'aspire'].includes(ev.what)) return up(ev.what);
     if (ev.k === 'heroUp' && ev.lvl >= 10) return up('gardien');
     if (ev.k === 'win' && !Object.keys(sim.leaks).length) return up('parfait');
     return false;

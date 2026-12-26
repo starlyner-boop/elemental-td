@@ -201,6 +201,7 @@ void main(){
   if(pd<0.&&rd>edge){ n=vec3(0,1,0); vec2 q=p*3.2; float w=noise(q+vec2(uTime*.3,uTime*.2))+noise(q*1.5-vec2(uTime*.25,-uTime*.2)); float ln=1.-smoothstep(.0,.1,abs(w-1.02));
     c=mix(uW[0],uW[1],smoothstep(-.42,-.02,pd)); c=mix(c,uW[2],smoothstep(.3,.9,ln)*(uLava>.5?.9:.38)); float fo=-pd-.03-.018*sin(uTime*1.6+p.x*9.+p.y*8.); c=mix(uW[2],c,smoothstep(0.,.03,abs(fo))); gl=.9;
     if(uLava>.5) em=.55+smoothstep(.4,.7,ln)*.45; }
+  if(uLava<-.5){ vec2 q=p*1.5+wob*4.; float w=noise(q+uTime*vec2(.22,.15))+noise(q*1.55-uTime*vec2(.18,-.13)), k=1.-smoothstep(.0,.12,abs(w-1.)); c+=vec3(.34,.62,.56)*k*k*.3*(1.-smoothstep(.3,.7,m.a)); } // light through the waves
   float ao=1.-.42*(1.-smoothstep(.0,.36,m.b*2.-.3));
   vec3 k=lit(c,n,vW,gl)*mix(ao,1.,em); k=mix(k,c*1.1,em);
   o0=vec4(fog(k,vW),1.); o1=vec4(c*em,1.);
