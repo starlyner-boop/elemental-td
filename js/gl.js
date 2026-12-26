@@ -121,7 +121,7 @@
     /** An artist's model from TD.MESHES. o.part: one named piece only, o.not: all but these; o.paint(rgb): changes its colours; o.fit: its height. */
     mesh(name, o = {}) {
       const m = unpack(name), { part, not, paint, fit, ...rest } = o, cut = part ? [m.parts[part]] : not ? Object.keys(m.parts).filter(k => !not.includes(k)).map(k => m.parts[k]) : [[0, m.i.length]], t = [];
-      for (const [a, n] of cut) for (let k = a; k < a + n; k++) { const i = m.i[k]; t.push([m.p[i], m.n[i], paint ? paint(m.c[i]) : m.c[i]]); }
+      for (const [a, n] of cut) for (let k = a; k < a + n; k++) { const i = m.i[k]; t.push([m.p[i], m.n[i], paint ? paint(m.c[i], m.n[i]) : m.c[i]]); }
       if (fit) rest.s = fit / (m.hi[1] - m.lo[1]); return this.put(rest, t);
     }
     data() { return new Float32Array(this.f); }
@@ -197,7 +197,7 @@ void main(){
   if(rd<edge){ float in_=smoothstep(edge-.02,edge-.09,rd); vec3 f=mix(uR[0],uR[1],smoothstep(.35,.7,h2*.4+h3*.6)); f=mix(f,uR[3],smoothstep(.6,.9,h4*.45+h3*.4)*.5); f=mix(f,uR[2],smoothstep(.16,.0,abs(abs(rd-.13)-.02+wob*.5)*3.)*.18*noise(p*9.));
     vec2 cel=floor(p*3.1), q=fract(p*3.1)-.5; float r=hash(cel+3.); if(r>.72&&rd<edge-.12){ vec2 o=(vec2(hash(cel),hash(cel+7.))-.5)*.6; float d=length((q-o)*vec2(1.,1.25)), z=.07+.1*fract(r*17.); f=mix(f,uR[2]*.86,smoothstep(z+.05,z,length((q-o-vec2(.0,.03))*vec2(1.,1.25)))*.7); f=mix(f,mix(uR[3],vec3(.93,.9,.84),.4),smoothstep(z,z-.035,d)); }
     vec3 wall=mix(uE,uR[2],.55)*(.86+.24*h3); f*=1.-.34*(1.-smoothstep(edge-.24,edge-.08,rd)*0.-smoothstep(edge-.04,edge-.24,rd)); c=mix(wall,f,in_); if(in_<1.) n=normalize(mix(vec3(-g.x,.35,-g.y),vec3(0,1,0),in_)); }
-  if(pd<(uRel>.5?.24:.12)&&rd>edge) c=mix(mix(uR[0],uR[3],.4),c,uRel>.5?smoothstep(.12,.22,pd+wob*1.4):smoothstep(.03,.11,pd+wob));
+  if(pd<(uRel>.5?.24:.12)&&rd>edge) c=mix(uRel>.5?uW[3]:mix(uR[0],uR[3],.4),c,uRel>.5?smoothstep(.12,.22,pd+wob*1.4):smoothstep(.03,.11,pd+wob));
   if(pd<0.&&rd>edge){ n=vec3(0,1,0); vec2 q=p*3.2; float w=noise(q+vec2(uTime*.3,uTime*.2))+noise(q*1.5-vec2(uTime*.25,-uTime*.2)); float ln=1.-smoothstep(.0,.1,abs(w-1.02));
     c=mix(uW[0],uW[1],smoothstep(-.42,-.02,pd)); c=mix(c,uW[2],smoothstep(.3,.9,ln)*(uLava>.5?.9:.38)); float fo=-pd-.03-.018*sin(uTime*1.6+p.x*9.+p.y*8.); c=mix(uW[2],c,smoothstep(0.,.03,abs(fo))); gl=.9;
     if(uLava>.5) em=.55+smoothstep(.4,.7,ln)*.45; }

@@ -25,6 +25,12 @@
     // Two elements: a shell of one (share of health) over a body of the other; bare, it runs. bare: speed multiplier then.
     pagure: { nom: 'Pagure givré', el: 'feu', hp: 120, speed: 46, reward: 24, lives: 4, r: 28, shell: { el: 'glace', part: 0.9 }, bare: 1.45, txt: 'Coque de glace, corps de feu' },
     carabe: { nom: "Carabe d'orage", el: 'vent', hp: 110, speed: 54, reward: 24, lives: 4, r: 28, shell: { el: 'foudre', part: 0.9 }, bare: 1.45, txt: 'Coque de foudre, corps de vent' },
+    // Four with a trick, one per element. burrow: out of reach for a while. cover: takes the rapid shots meant for small allies around.
+    // steal: takes coins, not lives. twin: they come in pairs; the one that falls gets up again unless the other falls too.
+    taupe: { nom: 'Taupe de braise', el: 'feu', hp: 70, speed: 60, reward: 14, lives: 2, r: 22, special: true, burrow: { every: 3.4, for: 2, x: 1.25 }, txt: 'Passe sous terre : rien ne la touche tant qu’elle creuse' },
+    tortue: { nom: 'Tortue des neiges', el: 'glace', hp: 165, speed: 42, reward: 24, lives: 4, r: 29, special: true, cover: { r: 95 }, txt: 'Sa bulle prend les tirs rapides à la place des petits autour' },
+    voleur: { nom: 'Chapardeur', el: 'vent', hp: 52, speed: 116, reward: 20, lives: 0, r: 20, special: true, steal: 40, txt: 'Ne touche pas au cristal : il file avec tes pièces' },
+    jumeau: { nom: 'Jumeau d’orage', el: 'foudre', hp: 56, speed: 72, reward: 11, lives: 2, r: 20, special: true, twin: { for: 3.2, part: 0.5 }, txt: 'Par deux : si un seul tombe, il se relève' },
     // Flyers, one per element: straight from the gate to the crystal, out of reach of area towers.
     raiefeu: { nom: 'Raie de braise', el: 'feu', hp: 30, speed: 56, reward: 13, lives: 2, r: 21, fly: true, txt: 'Vole au-dessus des tours de zone' },
     raieglace: { nom: 'Raie de givre', el: 'glace', hp: 30, speed: 56, reward: 13, lives: 2, r: 21, fly: true, txt: 'Vole au-dessus des tours de zone' },
@@ -37,7 +43,8 @@
     manta: { nom: 'Reine des raies', el: 'vent', hp: 480, speed: 30, reward: 260, lives: 15, r: 48, boss: true, fly: true, split: { k: 'raievent', n: 4 }, txt: 'Survole tout : seuls les tirs rapides la touchent' },
     avatar: { nom: 'Avatar des tempêtes', el: 'feu', hp: 1650, speed: 26, reward: 500, lives: 40, r: 50, boss: true, phases: ['feu', 'glace', 'vent', 'foudre'], heal: { every: 4, r: 200, part: 0.12, x: 1.3, for: 1.5 }, txt: "Change d'élément à chaque quart de vie" },
   };
-  TD.KINDS = Object.keys(TD.ENEMIES).filter(k => !TD.ENEMIES[k].boss && !TD.ENEMIES[k].shell && !TD.ENEMIES[k].fly); // the eight base kinds
+  TD.KINDS = Object.keys(TD.ENEMIES).filter(k => !TD.ENEMIES[k].boss && !TD.ENEMIES[k].shell && !TD.ENEMIES[k].fly && !TD.ENEMIES[k].special); // the eight base kinds
+  TD.SPECIALS = Object.keys(TD.ENEMIES).filter(k => TD.ENEMIES[k].special); // in the order of the elements
   TD.FLYERS = Object.keys(TD.ENEMIES).filter(k => TD.ENEMIES[k].fly && !TD.ENEMIES[k].boss); // in the order of the elements
   /** Every element an enemy shows during its life, first to last. */
   TD.elsOf = k => { const d = TD.ENEMIES[k]; return d.phases || (d.shell ? [d.shell.el, d.el] : [d.el]); };
@@ -68,6 +75,16 @@
     arbalete: [{ nom: 'Ricochet', txt: 'Rebondit sur 3 ennemis', bounce: 3, xdmg: 1.1 }, { nom: 'Perce-nuage', txt: 'Très fort contre les gros', heavy: 2.4, xrange: 1.35, xdmg: 1.4 }],
     bobine: [{ nom: 'Cage de Faraday', txt: 'Protège et accélère les tours proches', guard: 170, xdmg: 1.6 }, { nom: 'Arc en chaîne', txt: "L'éclair saute sur 4 ennemis", bounce: 4, xdmg: 1.5 }],
   };
+  // Guardians: one a game, free, placed like a tower. They hurt every element alike, gain levels as the waves pass,
+  // and may be moved between two waves. type choc: strikes the ground around. stars: stars won in all before they join.
+  // sky: multiplier against flyers. aura: towers this close fire auraX faster. coins: at the end of a wave, then more a level.
+  // power: x is a share of a normal blow; cd in seconds.
+  TD.HEROES = {
+    rocco: { nom: 'Rocco', titre: 'Ours de pierre', hero: true, type: 'choc', stars: 0, dmg: 8, rate: 0.8, range: 122, txt: 'Frappe le sol : tout ce qui marche autour prend le coup', power: { nom: 'Séisme', txt: 'Assomme tout le monde autour', cd: 32, r: 260, x: 4, stun: 2.2 } },
+    mira: { nom: 'Mira', titre: 'Renarde archère', hero: true, type: 'rapide', stars: 4, dmg: 7, rate: 1.5, range: 235, speed: 900, sky: 2, txt: 'Tire de très loin, deux fois plus fort sur les volants', power: { nom: 'Volée de flèches', txt: "12 flèches sur les ennemis les plus avancés", cd: 28, n: 12, x: 4 } },
+    ulule: { nom: 'Ulule', titre: 'Chouette des vents', hero: true, type: 'rapide', stars: 9, dmg: 5.5, rate: 1.2, range: 175, speed: 560, slow: 0.25, slowT: 1.4, aura: 150, auraX: 1.12, txt: 'Ralentit, et les tours proches tirent 12 % plus vite', power: { nom: 'Grand vent', txt: 'Repousse tous les ennemis', cd: 36, push: 170, slow: 0.4, for: 3 } },
+    pepin: { nom: 'Pépin', titre: 'Écureuil alchimiste', hero: true, type: 'zone', stars: 14, dmg: 13.5, rate: 0.55, range: 205, splash: 70, fly: 0.6, coins: [6, 3], txt: 'Lance des fioles et rapporte des pièces à chaque vague', power: { nom: "Pluie d'or", txt: 'Les ennemis rapportent double', cd: 42, x: 2, for: 9 } },
+  };
   // Each pair of towers shares a family; two families on one enemy react. x: damage of both hits together.
   TD.FAMILY = { feu: 'eau', glace: 'braise', vent: 'roc', foudre: 'gomme' }; // by the element the tower counters
   TD.FAMILIES = { eau: { nom: 'Eau', c: '#4c8cec' }, braise: { nom: 'Braise', c: '#f0702a' }, roc: { nom: 'Roc', c: '#98a4b4' }, gomme: { nom: 'Gomme', c: '#e060b0' } };
@@ -79,11 +96,22 @@
     'braise+gomme': { nom: 'Plasma', txt: 'Perce les boucliers, gros dégâts', c: '#ff8ad0', x: 2.2, pierce: true },
     'gomme+roc': { nom: 'Rebond', txt: 'Renvoie la cible en arrière', c: '#a0f0c0', x: 0.6, push: 60 },
   };
+  // What each world does of its own, answered with a tap on the map. from: first wave. every, life, for, warn, hold: seconds.
+  // Damage is for wave 1 and grows like health. rest: waves before the boulder is back. gain: coins by age of a pumpkin, in waves.
+  TD.EVENTS = {
+    papillon: { nom: "Papillon d'or", txt: "touche-le avant qu'il s'envole, il laisse des pièces", from: 1, every: 19, speed: 105, coins: 16, step: 1.2, r: 78 },
+    rocher: { nom: 'Rocher perché', txt: 'touche-le pendant une vague, il dévale tout le chemin', first: 2, rest: 3, speed: 330, dmg: 70, push: 45, r: 42 },
+    potiron: { nom: 'Potirons', txt: 'ils grossissent à chaque vague, touche-les bien mûrs, avant la vague de trop', gain: [0, 8, 20, 42], start: [2, 1, 0] },
+    blizzard: { nom: 'Blizzard', txt: 'une tour gèle, touche-la trois fois pour briser la glace', from: 3, every: 14, taps: 3, for: 8 },
+    foudre: { nom: 'Coup de foudre', txt: 'la foudre va charger une tour, touche celle que tu préfères', from: 2, every: 16, warn: 3.2, for: 8, x: 1.8 },
+    eruption: { nom: 'Cratère', txt: 'plein, il pleut du feu si tu le touches ; sinon il crache sur tes tours', need: 52, hold: 12, bombs: 6, dmg: 44, r: 82, hits: 3, stun: 4 },
+  };
   TD.SKY = 52;       // how high a flyer is drawn above the ground
   TD.TOWER_R = 27;   // footprint
   TD.PATH_HALF = 32; // half the road's width
 
   // paths: control points, right angles, rounded by Road. rocks: [x, y, r, kind] where nothing can be built.
+  // event: [kind, points on the map], the world's own (TD.EVENTS). rot: turns the wheel of the waves, so that each world opens on another element.
   // pads: [x, y, kind], old stone bases that strengthen the tower standing on them.
   TD.PADS = {
     force: { nom: 'Socle de force', txt: '+30 % de dégâts', dmg: 1.3, c: '#f0702a' },
@@ -92,41 +120,41 @@
   };
   TD.MAPS = {
     prairie: {
-      nom: 'Prairie des Quatre Vents', hp: 0.96, size: [920, 600], // the first map is the gentlest; size: smaller than the others, so everything shows bigger
+      nom: 'Prairie des Quatre Vents', hp: 1.06, size: [920, 600], // the first map is the gentlest; size: smaller than the others, so everything shows bigger
       paths: [[[-60, 130], [300, 130], [300, 310], [110, 310], [110, 490], [510, 490], [510, 190], [750, 190], [750, 430], [835, 430]]],
       // kind: arbres | rocher | eau
       rocks: [[410, 70, 36, 'arbres'], [635, 480, 46, 'eau'], [860, 80, 42, 'arbres'], [630, 72, 30, 'rocher'], [48, 225, 30, 'arbres'], [860, 550, 34, 'arbres']],
-      pads: [[410, 330, 'force'], [630, 320, 'vite'], [210, 400, 'portee']],
+      pads: [[410, 330, 'force'], [630, 320, 'vite'], [210, 400, 'portee']], event: ['papillon', []],
     },
     canyon: {
-      nom: 'Canyon Brûlant', hp: 0.92, theme: 'canyon', niveau: 2,
-      paths: [[[-60, 360], [200, 360], [200, 120], [600, 120], [600, 360], [400, 360], [400, 600], [840, 600], [840, 200], [1080, 200], [1080, 480], [1200, 480]]],
-      rocks: [[90, 200, 44, 'arbres'], [400, 220, 34, 'rocher'], [720, 420, 40, 'arbres'], [960, 400, 42, 'eau'], [1180, 100, 46, 'arbres'], [1000, 660, 38, 'rocher'], [200, 520, 40, 'rocher']],
-      pads: [[500, 240, 'force'], [960, 300, 'vite'], [300, 480, 'portee']],
+      nom: 'Canyon Brûlant', hp: 1.12, theme: 'canyon', niveau: 2, size: [1000, 620],
+      paths: [[[-60, 330], [160, 330], [160, 120], [480, 120], [480, 320], [320, 320], [320, 510], [680, 510], [680, 170], [860, 170], [860, 400], [915, 400]]],
+      rocks: [[75, 200, 30, 'arbres'], [270, 215, 26, 'rocher'], [585, 330, 34, 'arbres'], [770, 440, 40, 'eau'], [590, 75, 30, 'arbres'], [950, 120, 34, 'arbres'], [900, 560, 32, 'rocher'], [110, 510, 34, 'rocher']],
+      pads: [[395, 215, 'force'], [770, 290, 'vite'], [235, 420, 'portee']], event: ['rocher', [[770, 106]]],
     },
     automne: {
-      nom: "Spirale d'Automne", theme: 'automne',
-      paths: [[[-60, 110], [1100, 110], [1100, 600], [420, 600], [420, 260], [860, 260], [860, 430], [640, 430]]],
-      rocks: [[180, 360, 56, 'arbres'], [980, 350, 44, 'eau'], [560, 180, 34, 'rocher'], [1200, 330, 40, 'arbres'], [640, 520, 30, 'rocher'], [90, 210, 34, 'rocher'], [1190, 640, 40, 'arbres']],
-      pads: [[760, 350, 'force'], [300, 440, 'vite'], [980, 210, 'portee']],
+      nom: "Spirale d'Automne", hp: 1, theme: 'automne', size: [980, 620],
+      paths: [[[-60, 110], [880, 110], [880, 520], [330, 520], [330, 245], [700, 245], [700, 385], [530, 385]]],
+      rocks: [[130, 330, 44, 'arbres'], [790, 330, 38, 'eau'], [430, 440, 24, 'rocher'], [75, 200, 26, 'rocher'], [150, 520, 38, 'arbres'], [600, 585, 26, 'rocher'], [240, 200, 28, 'arbres'], [945, 330, 26, 'arbres']],
+      pads: [[610, 315, 'force'], [235, 400, 'vite'], [790, 180, 'portee']], rot: 2, event: ['potiron', [[270, 580], [400, 315], [560, 185]]],
     },
     banquise: {
-      nom: 'Banquise des Deux Portes', theme: 'neige', niveau: 3, money: 80,
-      paths: [[[-60, 120], [360, 120], [360, 360], [680, 360], [680, 160], [960, 160], [960, 440], [1190, 440]], [[-60, 560], [360, 560], [360, 360], [680, 360], [680, 160], [960, 160], [960, 440], [1190, 440]]],
-      rocks: [[140, 340, 56, 'eau'], [520, 160, 44, 'arbres'], [820, 420, 44, 'rocher'], [1150, 200, 48, 'arbres'], [620, 600, 52, 'eau'], [1080, 620, 44, 'arbres']],
-      pads: [[520, 260, 'force'], [820, 280, 'vite'], [230, 230, 'portee']],
+      nom: 'Banquise des Deux Portes', hp: 1, theme: 'neige', niveau: 3, money: 120, size: [1000, 620],
+      paths: [[[-60, 110], [290, 110], [290, 320], [560, 320], [560, 110], [790, 110], [790, 450], [910, 450]], [[-60, 520], [290, 520], [290, 320], [560, 320], [560, 110], [790, 110], [790, 450], [910, 450]]],
+      rocks: [[110, 315, 46, 'eau'], [425, 100, 34, 'arbres'], [675, 400, 34, 'rocher'], [920, 230, 38, 'arbres'], [470, 480, 46, 'eau'], [640, 560, 34, 'arbres'], [180, 420, 26, 'arbres']],
+      pads: [[425, 220, 'force'], [675, 220, 'vite'], [190, 215, 'portee']], rot: 1, event: ['blizzard', []],
     },
     citadelle: {
-      nom: "Plateau de l'Orage", hp: 1, theme: 'orage', niveau: 4, money: 120,
-      paths: [[[-60, 260], [160, 260], [160, 440], [340, 440], [340, 600], [1000, 600], [1000, 360], [1190, 360]], [[960, -60], [960, 140], [520, 140], [520, 340], [760, 340], [760, 600], [1000, 600], [1000, 360], [1190, 360]]],
-      rocks: [[300, 110, 48, 'arbres'], [640, 240, 32, 'rocher'], [550, 480, 40, 'eau'], [1130, 160, 46, 'arbres'], [880, 460, 36, 'rocher'], [1150, 560, 40, 'arbres'], [90, 110, 38, 'rocher']],
-      pads: [[640, 440, 'force'], [1100, 480, 'vite'], [250, 340, 'portee']],
+      nom: "Plateau de l'Orage", hp: 0.94, theme: 'orage', niveau: 4, money: 120, size: [1000, 640],
+      paths: [[[-60, 230], [130, 230], [130, 390], [290, 390], [290, 540], [800, 540], [800, 330], [910, 330]], [[770, -60], [770, 130], [420, 130], [420, 300], [620, 300], [620, 540], [800, 540], [800, 330], [910, 330]]],
+      rocks: [[240, 100, 36, 'arbres'], [520, 215, 26, 'rocher'], [420, 420, 34, 'eau'], [920, 130, 36, 'arbres'], [710, 420, 28, 'rocher'], [930, 560, 34, 'arbres'], [75, 100, 30, 'rocher'], [120, 540, 36, 'arbres']],
+      pads: [[530, 420, 'force'], [900, 450, 'vite'], [210, 300, 'portee']], rot: 3, event: ['foudre', []],
     },
     volcan: {
-      nom: 'Cœur du Volcan', hp: 1.07, theme: 'volcan', money: 140,
-      paths: [[[-60, 200], [300, 200], [300, 480], [620, 480], [620, 200], [940, 200], [940, 420], [1180, 420]], [[1060, 780], [1060, 600], [440, 600], [440, 330], [780, 330], [780, 200], [940, 200], [940, 420], [1180, 420]]],
-      rocks: [[130, 380, 50, 'eau'], [1160, 180, 46, 'arbres'], [860, 480, 30, 'rocher'], [500, 90, 40, 'eau'], [1190, 620, 40, 'rocher'], [180, 570, 38, 'arbres'], [130, 80, 38, 'arbres']],
-      pads: [[700, 400, 'force'], [860, 300, 'vite'], [220, 330, 'portee']],
+      nom: 'Cœur du Volcan', hp: 1.08, theme: 'volcan', money: 140, size: [1000, 640],
+      paths: [[[-60, 170], [240, 170], [240, 410], [500, 410], [500, 170], [760, 170], [760, 360], [905, 360]], [[860, 700], [860, 520], [350, 520], [350, 285], [630, 285], [630, 170], [760, 170], [760, 360], [905, 360]]],
+      rocks: [[85, 320, 40, 'eau'], [930, 180, 36, 'arbres'], [690, 445, 26, 'rocher'], [370, 80, 34, 'eau'], [945, 530, 28, 'rocher'], [140, 500, 34, 'arbres'], [85, 75, 30, 'arbres']],
+      pads: [[600, 400, 'force'], [695, 260, 'vite'], [165, 280, 'portee']], event: ['eruption', [[85, 320]]],
     },
   };
 
@@ -149,7 +177,7 @@
 
   // hp: enemy health, lives: at the start, stars: earned by a win.
   TD.DIFFS = {
-    facile: { nom: 'Facile', hp: 0.72, lives: 100, stars: 1 },
+    facile: { nom: 'Facile', hp: 0.68, lives: 100, stars: 1 },
     normal: { nom: 'Normal', hp: 1, lives: 60, stars: 2 },
     difficile: { nom: 'Difficile', hp: 1, lives: 30, stars: 3 },
     cauchemar: { nom: 'Cauchemar', hp: 1.4, lives: 20, stars: 3, crown: true }, // opens on a map once it is won on Difficile
@@ -168,6 +196,8 @@
     chantier: { nom: 'Grand chantier', txt: 'Améliorations 25 % moins chères', up: 0.75 },
   };
   TD.DAY_WAVES = 20;
+  // The daily challenge adds armoured giants to its waves, so rapid towers alone cannot win it. The element follows the wave's own.
+  TD.DAY_GIANTS = { from: 4, every: 2, n: 1, per: 4, gap: 2.4, delay: 4 };
   /** The challenge of a date (YYYY-MM-DD): the same for everyone, without any server. */
   TD.daily = date => {
     let h = 2166136261; for (const c of date) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const pick = a => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return a[h % a.length]; };
@@ -181,28 +211,28 @@
     [['braisillon', 10, 0.8, 0], ['givrelin', 5, 1.1, 5]],
     [['givrelin', 15, 0.75, 0]],
     [['golem', 2, 4, 0], ['braisillon', 12, 0.6, 3]],
-    [['sylphe', 14, 0.8, 0]],
+    [['sylphe', 13, 0.8, 0], ['voleur', 1, 1, 7]],
     [['givrelin', 14, 0.6, 0], ['raieglace', 4, 1.8, 5]],
-    [['etincelle', 16, 0.7, 0]],
+    [['etincelle', 10, 0.8, 0], ['jumeau', 4, 0.5, 5]],
     [['mammouth', 3, 3.5, 0], ['givrelin', 12, 0.6, 3]],
     [['phenix', 1, 1, 0], ['golem', 2, 4, 5], ['braisillon', 14, 0.5, 8]],
     [['djinn', 3, 3.5, 0], ['sylphe', 10, 0.55, 2], ['raievent', 5, 1.5, 7]],
-    [['etincelle', 18, 0.55, 0], ['raiefeu', 6, 1.4, 5]],
-    [['titan', 2, 5, 0], ['etincelle', 14, 0.6, 2]],
-    [['pagure', 5, 2.6, 0], ['sylphe', 18, 0.5, 5]],
+    [['etincelle', 14, 0.55, 0], ['taupe', 4, 1.5, 3], ['raiefeu', 5, 1.4, 6]],
+    [['titan', 2, 5, 0], ['tortue', 1, 1, 3], ['etincelle', 14, 0.6, 2]],
+    [['pagure', 5, 2.6, 0], ['sylphe', 16, 0.5, 5], ['voleur', 2, 2.5, 7]],
     [['braisillon', 10, 0.5, 0], ['givrelin', 10, 0.5, 4], ['sylphe', 10, 0.5, 8], ['etincelle', 10, 0.5, 12]],
     [['carabe', 6, 2.2, 0], ['djinn', 3, 3, 5], ['golem', 3, 3, 6]],
-    [['etincelle', 24, 0.4, 0], ['raiefoudre', 8, 1.1, 5]],
-    [['givrelin', 28, 0.4, 0], ['mammouth', 5, 2.4, 6]],
+    [['etincelle', 14, 0.45, 0], ['jumeau', 8, 0.5, 4], ['raiefoudre', 8, 1.1, 5]],
+    [['givrelin', 24, 0.42, 0], ['tortue', 3, 3, 2], ['mammouth', 4, 2.6, 7]],
     [['titan', 4, 3.4, 0], ['pagure', 6, 2, 6]],
     [['leviathan', 1, 1, 0], ['mammouth', 4, 3.5, 4], ['givrelin', 18, 0.45, 8]],
-    [['sylphe', 28, 0.35, 0], ['djinn', 4, 2.8, 4], ['raievent', 9, 1, 8]],
-    [['golem', 8, 1.8, 0], ['pagure', 7, 1.8, 3], ['braisillon', 24, 0.35, 6]],
+    [['sylphe', 24, 0.38, 0], ['voleur', 3, 2, 3], ['djinn', 4, 2.8, 4], ['raievent', 8, 1, 8]],
+    [['golem', 7, 1.9, 0], ['pagure', 6, 1.9, 3], ['taupe', 9, 0.9, 5], ['braisillon', 16, 0.4, 7]],
     [['mammouth', 7, 2.2, 0], ['titan', 3, 3, 5], ['raieglace', 10, 0.9, 8]],
-    [['braisillon', 40, 0.28, 0], ['etincelle', 28, 0.35, 5]],
+    [['braisillon', 32, 0.32, 0], ['tortue', 4, 2.4, 2], ['etincelle', 24, 0.38, 5]],
     [['manta', 1, 1, 0], ['djinn', 5, 2.2, 3], ['carabe', 6, 2, 8], ['sylphe', 20, 0.4, 6]],
-    [['titan', 8, 2.3, 0], ['raiefoudre', 12, 0.8, 6]],
-    [['mammouth', 9, 1.8, 0], ['pagure', 10, 1.5, 4], ['golem', 5, 2.4, 6]],
+    [['titan', 7, 2.4, 0], ['jumeau', 12, 0.5, 4], ['raiefoudre', 11, 0.8, 7]],
+    [['mammouth', 8, 1.9, 0], ['taupe', 8, 1, 3], ['pagure', 9, 1.6, 4], ['golem', 5, 2.4, 6], ['voleur', 3, 2.5, 10]],
     [['golem', 5, 2, 0], ['mammouth', 5, 2, 3], ['djinn', 5, 2, 6], ['titan', 5, 2, 9], ['carabe', 6, 1.6, 12]],
     [['braisillon', 26, 0.3, 0], ['givrelin', 26, 0.3, 4], ['sylphe', 26, 0.3, 8], ['etincelle', 26, 0.3, 12], ...['raiefeu', 'raieglace', 'raievent', 'raiefoudre'].map((k, i) => [k, 4, 0.9, 6 + i * 4])],
     [['avatar', 1, 1, 0], ['titan', 3, 4, 4], ['golem', 4, 3, 8], ['mammouth', 3, 4, 12], ['djinn', 3, 4, 16]],

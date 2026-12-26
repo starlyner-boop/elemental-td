@@ -12,13 +12,15 @@ const ui = { place: null, ghost: null, sel: null };
 function makeView() {
   let want = params.get('view'); try { want = want || JSON.parse(localStorage.getItem('elemental-td-1')).set.image; } catch { /* first visit */ }
   if (want !== '2d') try { const v = new TD.View3D($('gl'), $('game'), $('stage')); document.body.classList.add('d3'); v.resize(); TD.towerSprite = (k, f, lvl, spec) => v.towerPic(k, lvl, spec); TD.enemySprite = (k, f, w, st) => v.foePic(k, st); TD.elementSprite = TD.emblem; let lvl = 0; try { lvl = JSON.parse(localStorage.getItem('elemental-td-1')).set.level || 0; } catch { /* first visit */ } v.setLevel(want === 'legere' ? 2 : lvl); return v; } catch (e) { console.warn('2D:', e.message); }
-  return new TD.View($('game'));
+  const flat = TD.towerSprite, discs = {}; TD.towerSprite = (k, ...a) => TD.HEROES[k] ? discs[k] || (discs[k] = disc(k)) : flat(k, ...a); return new TD.View($('game'));
 }
+/** The flat view has no picture of a guardian: a gold medal with their initial stands for them. */
+function disc(k) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 40; c.height = 44; for (const [r, f] of [[17, '#1c2540'], [15, '#e89c1c'], [13, '#ffd23c'], [10, { rocco: '#9c6234', mira: '#f4802c', ulule: '#6478d0', pepin: '#c8542c' }[k]]]) { g.fillStyle = f; g.beginPath(); g.arc(20, 25, r, 0, 7); g.fill(); } g.fillStyle = '#ffffff'; g.font = '900 15px sans-serif'; g.textAlign = 'center'; g.fillText(TD.HEROES[k].nom[0], 20, 30.5); return c; }
 let sim, scene, speed = 1, auto = false, autoT = 0, mapId = 'prairie', diffId = 'normal', day = null;
 
 // ---- What stays between games, on the device only
 const SAVE = 'elemental-td-1';
-const store = Object.assign({ stars: {}, best: {}, run: null, seen: [], reac: [], tal: {}, crowns: {}, day: null, medals: 0 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
+const store = Object.assign({ stars: {}, best: {}, run: null, seen: [], reac: [], tal: {}, crowns: {}, day: null, medals: 0, evts: {}, num: {}, specs: [], look: 'pierre' }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 store.set = Object.assign({ musique: true, sons: true, vibre: true, auto: false, symboles: false, secousses: true, speed: 1 }, store.set);
 function persist() { try { localStorage.setItem(SAVE, JSON.stringify(store)); } catch { /* private window: the game still plays */ } }
 /** A map opens once wave 15 was reached, or a win earned, on the one before it. */
@@ -27,11 +29,39 @@ const today = () => { const d = new Date(); return [d.getFullYear(), String(d.ge
 /** Today's record on the challenge, a clean one each day. */
 function dayLog() { const t = today(); if (!store.day || store.day.date !== t) store.day = { date: t, best: 0, done: false }; return store.day; }
 function record() {
+  const had = starsWon(); try { note(); } finally { fresh = Object.keys(TD.HEROES).find(k => TD.HEROES[k].stars > had && joined(k)) || null; }
+}
+function note() {
   const n = sim.over === 'win' ? sim.wave : sim.wave - 1; store.run = null;
   if (sim.day) { const D = dayLog(); if (D.date === sim.day.date) { D.best = Math.max(D.best, n); if (sim.over === 'win' && !D.done) { D.done = true; store.medals++; } } persist(); return; }
   if (sim.over === 'win' && sim.diff.crown) store.crowns[mapId] = true; store.best[mapId] = Math.max(store.best[mapId] || 0, n); if (sim.over === 'win') store.stars[mapId] = Math.max(store.stars[mapId] || 0, sim.diff.stars);
   persist();
 }
+// ---- Feats and looks (js/feats.js). store.feats: those already announced; won: those of this game
+let won = [];
+const lookId = () => TD.LOOKS[store.look] && store.feats.length >= TD.LOOKS[store.look].need ? store.look : 'pierre';
+if (!store.feats) store.feats = TD.featsOf(store); TD.look = lookId();
+function checkFeats() {
+  for (const id of TD.featsOf(store)) if (!store.feats.includes(id)) {
+    store.feats.push(id); won.push(id); persist(); snd.on({ k: 'feat' }); buzz(30); const L = Object.values(TD.LOOKS).find(l => l.need === store.feats.length);
+    tip(`Exploit : ${TD.FEATS[id].nom} !${L && view.three ? ` Tenue « ${L.nom} » débloquée` : ''}`, false, 4);
+  }
+}
+/** The feats side of an event of the game. */
+function count(ev) {
+  if (ev.k === 'upgrade' && ev.spec != null && !store.specs.includes(ev.who + ev.spec)) store.specs.push(ev.who + ev.spec);
+  if (TD.tally(store.num, ev, sim) || ev.k === 'upgrade' || ev.k === 'wave' || ev.k === 'react') checkFeats();
+}
+/** A picture for a feat; a tower's picture in a given look. */
+function featPic(id) { const f = TD.FEATS[id]; if (f.foe) return TD.enemySprite(f.foe, 0); if (f.hero) return TD.towerSprite(f.hero, 0, 1); if (f.prop) return view.three ? view.propPic(f.prop) : ICONS.star(); return ICONS[f.pic](); }
+function lookPic(id) { const was = TD.look; TD.look = id; try { return TD.towerSprite('lance', 0, 3); } finally { TD.look = was; } }
+function wear(id) { store.look = id; TD.look = lookId(); persist(); snd.on({ k: 'heroUp' }); buildShop(); }
+/** On the end screens: what this game brought. */
+function featCard() {
+  if (!won.length) return null; const n = store.feats.length, L = view.three && Object.keys(TD.LOOKS).find(k => TD.LOOKS[k].need > n - won.length && TD.LOOKS[k].need <= n);
+  return el('div', { className: 'join' }, ...won.slice(0, 3).map(id => icon(featPic(id), 40)), el('span', {}, el('b', { textContent: won.length > 1 ? `${won.length} exploits` : 'Exploit : ' + TD.FEATS[won[0]].nom }), el('small', { textContent: L ? `Tenue « ${TD.LOOKS[L].nom} » débloquée pour tes tours` : won.length > 1 ? won.map(id => TD.FEATS[id].nom).join(', ') : TD.FEATS[won[0]].txt })), L ? btn('Porter', () => { wear(L); const b = [...document.querySelectorAll('.join button')].pop(); if (b) { b.textContent = 'Portée'; b.disabled = true; } }) : null);
+}
+
 /** Keeps the run after each wave, so a call or a closed app never loses a game. */
 function keepRun() { store.run = sim.over ? store.run : sim.saved || store.run; store.set.speed = speed; store.set.auto = auto; persist(); }
 
@@ -46,11 +76,19 @@ function icon(cv, h, cls = 'ic') { const c = document.createElement('canvas'); c
 function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; }
 const ICONS = TD.ICONS;
 const thumbs = {};
-let tipT = 0;
-function tip(s, bad, sec = 1.6) { const n = $('tip'); n.textContent = s; n.className = 'on' + (bad ? ' bad' : ''); tipT = sec; if (bad) TD.audio.on({ k: 'no' }); }
+let tipT = 0; const tips = []; // long messages wait for one another
+function tip(s, bad, sec = 1.6) { if (!bad && sec >= 3 && tipT > 0.5 && tip.long) { if (tips.length < 3) tips.push([s, sec]); return; } tip.long = !bad && sec >= 3; const n = $('tip'); n.textContent = s; n.className = 'on' + (bad ? ' bad' : ''); tipT = sec; if (bad) TD.audio.on({ k: 'no' }); }
+/** Tells what the world's event is and what to do, the first two times. */
+function hint(what) { const k = sim.evK, n = store.evts[k] || 0; if (n > 1 || !['papillon', 'pret', 'mur', 'gel', 'vise', 'plein'].includes(what)) return; store.evts[k] = n + 1; persist(); tip(`${sim.evD.nom} : ${sim.evD.txt}`, false, 5); }
 const TYPE = { rapide: 'tir rapide', zone: 'tir de zone' };
 const WHY = { bord: 'Trop près du bord', chemin: 'Trop près du chemin', tour: "Trop près d'une autre tour", obstacle: 'Un obstacle gêne' };
 
+/** A tower or a guardian by its name. */
+const unit = k => TD.TOWERS[k] || TD.HEROES[k];
+/** The guardian chosen for the next games, among those who joined. */
+const joined = k => starsWon() >= TD.HEROES[k].stars, heroId = () => TD.HEROES[store.hero] && joined(store.hero) ? store.hero : 'rocco';
+/** A guardian's face, cut from its picture. */
+function face(k) { const p = TD.towerSprite(k, 0, 1), h = Math.round(p.height * 0.56), c = document.createElement('canvas'); c.width = c.height = h; c.getContext('2d').drawImage(p, Math.max(0, (p.width - h) * { rocco: 0.62, mira: 0.72, ulule: 0.6, pepin: 0.86 }[k]), 0, h, h, 0, 0, h, h); return c; }
 /** Stars won so far, and those not yet placed in a talent. */
 const starsWon = () => Object.values(store.stars).reduce((a, b) => a + b, 0) + (store.medals || 0), starsLeft = () => starsWon() - Object.values(store.tal).reduce((a, b) => a + b, 0);
 function talentText(k, n) { const T = TD.TALENTS[k], v = T.v * n; return T.u.endsWith('%') ? `${T.u[0]}${Math.round(v * 100)} % ${T.txt}` : `+${v} ${T.txt}`; }
@@ -74,7 +112,7 @@ function choose(k) {
   endAim();
   ui.place = k; ui.ghost = null; ui.sel = null; showInfo();
   for (const q in cards) cards[q].classList.toggle('on', q === k);
-  if (k) { const d = TD.TOWERS[k]; tip(`${d.nom} : ${TYPE[d.type]}, fort contre ${TD.ELEMENTS[d.contre].nom}`, false, 4); }
+  if (TD.HEROES[k]) tip(`Pose ${unit(k).nom} où tu veux : c'est gratuit`, false, 4); else if (k) { const d = TD.TOWERS[k]; tip(`${d.nom} : ${TYPE[d.type]}, fort contre ${TD.ELEMENTS[d.contre].nom}`, false, 4); }
 }
 
 // ---- Spells: the meteor is aimed, the others go off at once
@@ -92,6 +130,19 @@ function buildSpells() {
     });
   }
 }
+// The guardian's button: sets it down, then fires its power
+let heroBtn = null;
+function buildHero() {
+  if (heroBtn) heroBtn.remove(); const k = sim.heroK; heroBtn = null; if (!k) return; const d = TD.HEROES[k];
+  heroBtn = el('button', { className: 'hero', ariaLabel: `${d.nom}, ton gardien. ${d.power.nom} : ${d.power.txt}` }, icon(face(k), 0, 'ic'), el('i'), el('em')); $('spells').prepend(heroBtn);
+  heroBtn.addEventListener('pointerdown', ev => {
+    ev.preventDefault(); ev.stopPropagation(); startAudio(); if (scene !== 'play') return;
+    if (!sim.hero) { dragFrom(k, ev); return; }
+    if (!sim.active) { choose(null); ui.sel = ui.sel === sim.hero ? null : sim.hero; showInfo(); return; }
+    if (sim.heroCd > 0) { tip(`${d.power.nom} : prêt dans ${Math.ceil(sim.heroCd)} s`, true); return; }
+    if (sim.hero.stun > 0) { tip(d.nom + ' est paralysé', true); return; } sim.heroCast();
+  });
+}
 /** Tells the camera which sides of the picture the interface covers. */
 function layout() {
   if (!view.three) return; const p = $('panel').getBoundingClientRect(), sp = $('spells').getBoundingClientRect(), hud = $('hud').getBoundingClientRect(); if (!p.width) return;
@@ -107,7 +158,7 @@ const LIFT = 46; // while a finger drags, the tower floats above it so it stays 
 let drag = null;
 function dragFrom(k, ev) {
   if (scene !== 'play') return;
-  if (sim.money < sim.cost(k)) { tip(`Il manque ${sim.cost(k) - sim.money} pièces`, true); return; }
+  if (!TD.HEROES[k] && sim.money < sim.cost(k)) { tip(`Il manque ${sim.cost(k) - sim.money} pièces`, true); return; }
   const again = ui.place === k; choose(k); drag = { x: ev.clientX, y: ev.clientY, moved: false, again, card: true, touch: ev.pointerType !== 'mouse' };
 }
 function ghostAt(cx, cy, lift) {
@@ -120,7 +171,7 @@ function ghostAt(cx, cy, lift) {
 $('game').addEventListener('pointerdown', ev => {
   startAudio(); if (scene !== 'play') return; ev.preventDefault();
   if (ui.place || ui.spell) { drag = { x: ev.clientX, y: ev.clientY, moved: false, touch: ev.pointerType !== 'mouse' }; ghostAt(ev.clientX, ev.clientY); return; }
-  const p = toMap(ev.clientX, ev.clientY); let best = null, bd = 52;
+  const p = toMap(ev.clientX, ev.clientY); let best = null, bd = 52; if (sim.poke(p.x, p.y)) { buzz(14); return; }
   for (const t of sim.towers) { const d = Math.hypot(t.x - p.x, t.y - 20 - p.y); if (d < bd) { bd = d; best = t; } }
   if (!best) { let e = null, ed = 44; for (const o of sim.enemies) { const d = Math.hypot(o.x - p.x, o.y - (o.def.fly ? TD.SKY : o.r * 0.6) - p.y) - o.r * 0.6; if (d < ed) { ed = d; e = o; } } if (e) foeSheet(e.k); }
   ui.sel = best === ui.sel ? null : best; showInfo();
@@ -142,7 +193,7 @@ addEventListener('pointercancel', () => { drag = null; ui.ghost = null; endAim()
 function tryBuild() {
   const { x, y, why, kind } = ui.ghost;
   if (why) { tip(WHY[why], true); if (drag === null) ui.ghost = null; return; }
-  if (sim.build(kind, x, y)) { choose(null); $('tip').className = ''; tipT = 0; }
+  if (TD.HEROES[kind] ? sim.placeHero(x, y) : sim.build(kind, x, y)) { choose(null); $('tip').className = ''; tipT = 0; }
   hudKey = '';
 }
 
@@ -151,6 +202,12 @@ const MODES = { premier: 'Premier', dernier: 'Dernier', fort: 'Plus fort', proch
 function showInfo() {
   const t = ui.sel, box = $('info'); box.hidden = !t; $('shop').hidden = !!t; if (!t) return;
   const d = t.def;
+  if (d.hero) {
+    const top = t.lvl >= tune.heroMax, bar = el('span', { className: 'xp' }, el('i')); bar.firstChild.style.width = (top ? 100 : t.xp / sim.need(t) * 100) + '%'; const m = Object.keys(MODES);
+    box.replaceChildren(el('div', { className: 'meta' }, el('h3', {}, el('span', { textContent: d.nom }), el('button', { textContent: '✕', ariaLabel: 'Fermer', onclick: () => { ui.sel = null; showInfo(); } })), el('p', {}, el('b', { textContent: `Niveau ${t.lvl}` }), top ? ' (max)' : ''), bar, el('p', {}, `Dégâts ${Math.round(t.s.dmg)}`, el('span', { id: 'i-dealt' })), el('p', {}, el('b', { textContent: d.power.nom }), ' : ' + d.power.txt)),
+      el('div', { className: 'ups' }, el('div', { className: 'row' }, d.type === 'choc' ? null : el('button', { textContent: MODES[t.mode], title: 'Cible visée', onclick: () => { t.mode = m[(m.indexOf(t.mode) + 1) % 4]; tip('Vise : ' + MODES[t.mode]); showInfo(); } }), el('button', { textContent: 'Déplacer', onclick: () => { if (!sim.liftHero()) { tip('Attends la fin de la vague pour le déplacer', true); return; } choose(d === t.def ? t.k : null); } }))));
+    hudKey = ''; return;
+  }
   const name = t.spec == null ? d.nom : TD.SPECS[t.k][t.spec].nom, m = Object.keys(MODES);
   box.replaceChildren(
     el('div', { className: 'meta' },
@@ -198,6 +255,7 @@ const TUTO = [
   { txt: 'Touche ta tour, puis améliore-la', at: () => ui.sel ? center(document.querySelector('.up') || $('info')) : onMap(sim.towers[0].x, sim.towers[0].y - 70), when: () => sim.towers.length && sim.money >= (sim.upgradeCost(sim.towers[0]) || 0), done: () => sim.towers.some(t => t.lvl > 1) },
   { txt: "La Glace arrive bientôt : son emblème clignote. Pose une tour de sa ligne", at: () => ui.sel ? center($('info').querySelector('h3 button')) : center(cards.cracheur), when: () => sim.wave >= 2 && sim.money >= sim.cost('cracheur'), done: () => sim.towers.some(t => t.def.contre === 'glace') },
   { txt: 'Un groupe serré ? Touche la Météorite, puis la carte', at: () => center(spellBtns.meteore), when: () => sim.active && sim.enemies.length > 4, done: () => sim.cds.meteore > 0 || sim.wave > 5 },
+  { txt: 'Voici ton gardien, il est gratuit : pose-le près du chemin', at: () => ui.place ? onMap(...(sim.map.pads.find(p => !sim.canPlace(p[0], p[1])) || sim.map.pads[0])) : center(heroBtn), when: () => heroBtn, done: () => !!sim.hero },
 ];
 function tutorial() {
   const n = store.tuto || 0, T = TUTO[n], on = scene === 'play' && !sim.day && T && (!T.when || T.when()); $('hint').classList.toggle('on', !!on); $('point').classList.toggle('on', !!on);
@@ -206,6 +264,9 @@ function tutorial() {
   if (!on) return; if ($('hint').firstChild.data !== T.txt) $('hint').firstChild.data = T.txt;
   const [x, y] = T.at(); $('point').style.transform = `translate(${Math.round(x - 23)}px, ${Math.round(y - 52 + Math.round(Math.sin(performance.now() / 160) * 5))}px)`;
 }
+
+/** The news that a guardian has joined, with a button to take them along. */
+function joinCard() { if (!fresh) return null; const k = fresh, d = TD.HEROES[k]; return el('div', { className: 'join' }, icon(TD.towerSprite(k, 0, 1), 74), el('span', {}, el('b', { textContent: d.nom + ' rejoint tes gardiens !' }), el('small', { textContent: d.titre + '. ' + d.txt })), btn('Choisir', ev => { store.hero = k; persist(); snd.on({ k: 'heroUp' }); const n = document.querySelector('.join button'); if (n) { n.textContent = 'Choisi'; n.disabled = true; } })); }
 
 // ---- The end of a game: what worked, and what to answer next time
 function recap() {
@@ -249,29 +310,45 @@ function go(s) {
   document.body.classList.toggle('home', show); if (!show) layout(); if (s !== 'play' && s !== 'pause') $('stage').classList.remove('cine'); scene = s; if (view.three) view.dirty = true; if (s === 'title') { back = 'title'; day = null; } const box = $('screen'); box.className = s === 'play' || s === 'figures' ? '' : 'on'; box.replaceChildren(); choose(null);
   if (SCREENS[s]) box.append(SCREENS[s]());
 }
-let back = 'title', demo = null;
+let back = 'title', heroBack = 'title', demo = null, fresh = null; // fresh: a guardian who has just joined
 /** The little world behind the menus: towers already up, waves without end. */
 function newDemo() {
   const ids = Object.keys(TD.MAPS).filter(open), id = ids[Math.floor(Math.random() * ids.length)]; demo = new TD.Sim({ map: id, fx: true, endless: true, seed: 1 + Math.floor(Math.random() * 999) }); demo.wave = 4 + Math.floor(Math.random() * 12);
   const kinds = Object.keys(TD.TOWERS).sort(() => Math.random() - 0.5), r = demo.roads[0]; let i = 0;
   for (let d = 240; d < r.len && i < 11; d += 170) { const p = r.at(d); for (const [a, b] of [[0, 64], [64, 0], [0, -64], [-64, 0]]) if (!demo.canPlace(p.x + a, p.y + b)) { demo.money = 1e6; const t = demo.build(kinds[i++ % 8], p.x + a, p.y + b); while (t.lvl < 3) demo.upgrade(t); if (i % 2) demo.upgrade(t, i % 4 > 1 ? 1 : 0); break; } }
-  demo.fx.length = 0; view.setMap(demo); view.showDay = Math.random() * 0.6; demo.startWave();
+  demo.heroK = heroId(); for (const q of demo.map.pads) if (demo.placeHero(q[0], q[1])) break; demo.fx.length = 0; view.setMap(demo); view.showDay = Math.random() * 0.6; demo.startWave();
 }
 function stepDemo() { demo.lives = demo.maxLives; if (!demo.active) demo.startWave(); demo.step(STEP); for (const ev of demo.fx) view.react(ev); demo.fx.length = 0; }
 const IMAGES = { auto: 'Auto', legere: 'Légère', '2d': 'Classique 2D' };
 function applySet() { snd.music = store.set.musique; snd.sfx = store.set.sons; auto = store.set.auto; speed = store.set.speed; view.symbols = store.set.symboles; view.still = !store.set.secousses; snd.apply(); }
-function resume() { const s = TD.Sim.restore(store.run, { fx: true }); if (!s) { store.run = null; persist(); go('title'); return; } mapId = s.mapId; diffId = s.diffId; day = s.day; newGame(s); go('play'); if (s.moved) tip('La carte a changé : tes tours sont remboursées, replace-les !', false, 5); }
-function newGame(from) { setTimeout(() => { snd.span = (sim.map.size || [1280])[0]; }); sim = from || new TD.Sim({ map: mapId, diff: diffId, seed: Number(params.get('seed')) || CONFIG.seed, fx: true, talents: store.tal, day }); if (!view.three) $('game').style.transform = sim.map.size ? `scale(${720 / sim.map.size[1]})` : ''; if (!view.show) { view.setMap(sim); if (view.three) view.fly(); } ui.sel = ui.place = ui.ghost = null; bossSeen = 0; hudKey = nextKey = ''; showInfo(); foeT = 0; $('foe').classList.remove('on'); }
+function resume() { const s = TD.Sim.restore(store.run, { fx: true, hero: heroId() }); if (!s) { store.run = null; persist(); go('title'); return; } mapId = s.mapId; diffId = s.diffId; day = s.day; newGame(s); go('play'); if (s.moved) tip('La carte a changé : tes tours sont remboursées, replace-les !', false, 5); }
+function newGame(from) { won = []; setTimeout(() => { snd.span = (sim.map.size || [1280])[0]; }); sim = from || new TD.Sim({ map: mapId, diff: diffId, seed: Number(params.get('seed')) || CONFIG.seed, fx: true, talents: store.tal, day, hero: heroId() }); if (!view.three) $('game').style.transform = sim.map.size ? `scale(${720 / sim.map.size[1]})` : ''; if (!view.show) { view.setMap(sim); if (view.three) view.fly(); } ui.sel = ui.place = ui.ghost = null; bossSeen = 0; hudKey = nextKey = ''; buildHero(); showInfo(); foeT = 0; $('foe').classList.remove('on'); }
 const btn = (t, f, cls = '') => el('button', { textContent: t, className: cls, onclick: () => { startAudio(); f(); } });
 const SCREENS = {
   title: () => {
     const more = (pic, t, f) => { const b = btn('', f); b.append(icon(pic, 28), t); return b; };
-    return el('div', { className: 'box menu' }, logo(), store.run ? null : el('p', { className: 'say', textContent: 'Regarde la vague qui arrive, réponds avec la bonne tour !' }),
+    const box = el('div', { className: 'box menu' }, logo(), store.run ? null : el('p', { className: 'say', textContent: 'Regarde la vague qui arrive, réponds avec la bonne tour !' }),
       store.run ? btn(`Continuer (vague ${store.run.wave + 1})`, resume, 'go') : btn('Jouer', () => go('maps'), 'go'),
-      el('div', { className: 'more' }, store.run ? more(ICONS.play(), 'Nouvelle partie', () => go('maps')) : null, more(ICONS.day(), dayLog().done ? 'Défi réussi' : 'Défi du jour', () => go('day')), more(TD.enemySprite('braisillon', 0), 'Bestiaire', () => go('dex')), starsWon() ? more(ICONS.star(), starsLeft() ? `Talents (${starsLeft()})` : 'Talents', () => go('talents')) : null, more(ICONS.gear(), 'Réglages', () => go('options'))));
+      el('div', { className: 'more' }, store.run ? more(ICONS.play(), 'Nouvelle partie', () => go('maps')) : null, more(ICONS.day(), dayLog().done ? 'Défi réussi' : 'Défi du jour', () => go('day')), more(face(heroId()), 'Gardiens', () => { heroBack = 'title'; go('heroes'); }), more(TD.enemySprite('braisillon', 0), 'Bestiaire', () => go('dex')), starsWon() ? more(ICONS.star(), starsLeft() ? `Talents (${starsLeft()})` : 'Talents', () => go('talents')) : null, more(ICONS.medal(), 'Exploits', () => go('feats')), more(ICONS.gear(), 'Réglages', () => go('options')))); const m = box.querySelector('.more'); m.style.setProperty('--n', m.children.length > 6 ? 43 : 31); return box; // two even rows
   },
   options: () => { const f = (k, t) => btn(`${t} : ${store.set[k] ? 'oui' : 'non'}`, () => { store.set[k] = !store.set[k]; applySet(); persist(); go('options'); }); return el('div', { className: 'box' }, el('h2', { textContent: 'Réglages' }), f('musique', 'Musique'), f('sons', 'Sons'), f('vibre', 'Vibrations'), f('auto', 'Vagues auto'), f('symboles', 'Symboles sur les ennemis'), f('secousses', "Secousses de l'écran"), btn('Image : ' + IMAGES[store.set.image || 'auto'], () => { const k = Object.keys(IMAGES); store.set.image = k[(k.indexOf(store.set.image || 'auto') + 1) % 3]; const flat = view.three === (store.set.image === '2d'); store.set.level = 0; persist(); if (flat || (!view.three && store.set.image !== '2d')) { keepRun(); location.reload(); return; } if (view.three) view.setLevel(store.set.image === 'legere' ? 2 : 0); go('options'); }), store.tuto ? btn('Revoir le tutoriel', () => { store.tuto = 0; persist(); day = null; mapId = 'prairie'; diffId = 'facile'; newGame(); go('play'); }) : null, el('br'), btn('Retour', () => go(back), 'go')); },
-  dex: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Bestiaire' }), el('div', { id: 'dex' }, ...Object.keys(TD.ENEMIES).filter(k => !TD.FLYERS.includes(k) || k === (TD.FLYERS.find(q => seen.has(q)) || TD.FLYERS[0])).map(k => { const d = TD.ENEMIES[k], ok = seen.has(k); const c = icon(TD.enemySprite(k, 0), 52); if (!ok) c.style.filter = 'brightness(0)'; return el('div', {}, c, el('p', {}, ok ? (TD.FLYERS.includes(k) ? 'Raies' : d.nom) + ' ' : '???', ...(ok && !d.phases ? (TD.FLYERS.includes(k) ? TD.FLYERS.filter(q => seen.has(q)).map(q => TD.ENEMIES[q].el) : TD.elsOf(k)).map(e => icon(TD.elementSprite(e), 15)) : [])), el('p', { className: 'small', textContent: ok ? d.txt : 'Pas encore croisé' })); })), btn('Réactions', () => go('reac')), btn('Retour', () => go('title'), 'go')),
+  dex: () => { // a tap on a creature tells its trick and what beats it
+    const ids = Object.keys(TD.ENEMIES).filter(k => !TD.FLYERS.includes(k) || k === (TD.FLYERS.find(q => seen.has(q)) || TD.FLYERS[0])), info = el('div', { id: 'dex-info' }), ray = k => TD.FLYERS.includes(k), grid = el('div', { id: 'dex' });
+    const show = k => { const d = TD.ENEMIES[k], ok = seen.has(k), els = ray(k) ? TD.FLYERS.filter(q => seen.has(q)).map(q => TD.ENEMIES[q].el) : TD.elsOf(k), foes = Object.keys(TD.TOWERS).filter(q => els.includes(TD.TOWERS[q].contre) && !(d.fly && TD.TOWERS[q].type === 'zone')); for (const b of grid.children) b.classList.toggle('pick', b.k === k);
+      info.replaceChildren(el('span', { className: 'dt' }, el('b', {}, ok ? (ray(k) ? 'Raies' : d.nom) + ' ' : 'Pas encore croisé', ...(ok ? els.map(e => icon(TD.elementSprite(e), 17)) : [])), el('small', { textContent: ok ? d.txt : 'Il t’attend plus loin' })), ok && !d.phases ? el('span', { className: 'dv' }, 'Craint ', ...foes.slice(0, 4).map(q => icon(TD.towerSprite(q, 0, 1), 34))) : null); };
+    grid.append(...ids.map(k => { const ok = seen.has(k), c = icon(TD.enemySprite(k, 0), 0), b = el('button', { ariaLabel: ok ? TD.ENEMIES[k].nom : 'Inconnu', onclick: () => { snd.on({ k: 'tap' }); show(k); } }, c); if (!ok) c.style.filter = 'brightness(0) opacity(.45)'; b.k = k; return b; })); show(ids.find(k => seen.has(k)) || ids[0]);
+    return el('div', { className: 'box wide' }, el('h2', { textContent: `Bestiaire ${ids.filter(k => seen.has(k)).length}/${ids.length}` }), grid, info, btn('Réactions', () => go('reac')), btn('Retour', () => go('title'), 'go')); },
+  feats: () => { // a tap on a badge tells the goal and how far it is
+    const info = el('div', { id: 'dex-info' }), grid = el('div', { id: 'dex', className: 'badges' }), ids = Object.keys(TD.FEATS), has = id => store.feats.includes(id), next = Object.values(TD.LOOKS).find(l => l.need > store.feats.length);
+    const show = id => { const f = TD.FEATS[id], [a, n] = TD.featAt(id, store); for (const b of grid.children) b.classList.toggle('pick', b.k === id); info.replaceChildren(el('span', { className: 'dt' }, el('b', { textContent: f.nom }), el('small', { textContent: f.txt })), el('span', { className: 'dv' }, has(id) ? icon(ICONS.medal(), 34) : `${a} / ${n}`)); };
+    grid.append(...ids.map(id => { const [a, n] = TD.featAt(id, store), b = el('button', { className: has(id) ? 'got' : '', ariaLabel: TD.FEATS[id].nom, onclick: () => { snd.on({ k: 'tap' }); show(id); } }, icon(featPic(id), 0)); if (!has(id)) { const p = el('i', {}); p.style.setProperty('--p', a / n); b.append(p); } b.k = id; return b; }));
+    show(ids.filter(id => !has(id)).sort((a, b) => { const [x, y] = TD.featAt(a, store), [u, v] = TD.featAt(b, store); return u / v - x / y; })[0] || ids[0]);
+    return el('div', { className: 'box wide' }, el('h2', { textContent: `Exploits ${store.feats.length}/${ids.length}` }), grid, info, view.three ? btn(next ? `Tenues des tours (la suivante à ${next.need})` : 'Tenues des tours', () => go('looks')) : null, btn('Retour', () => go('title'), 'go'));
+  },
+  looks: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Tenues des tours' }), el('p', { className: 'small', textContent: 'La couleur d’une famille ne change jamais : elle dit toujours ce que la tour bat.' }),
+    el('div', { id: 'heroes', className: 'looks' }, ...Object.keys(TD.LOOKS).map(k => { const L = TD.LOOKS[k], ok = store.feats.length >= L.need, pic = icon(lookPic(k), 0); if (!ok) pic.style.filter = 'grayscale(.7) opacity(.6)';
+      return el('button', { className: 'guard' + (k === lookId() ? ' pick' : ''), disabled: !ok, onclick: () => { startAudio(); wear(k); go('looks'); } }, pic, el('b', { textContent: L.nom }), ok ? el('p', { textContent: L.txt }) : el('p', {}, icon(ICONS.medal(), 15), ` ${L.need} exploits`)); })),
+    btn('Exploits', () => go('feats')), btn('Retour', () => go('title'), 'go')),
   day: () => {
     const D = TD.daily(today()), L = dayLog(), t = thumb(D.map); t.style.width = '38%';
     const run = store.run && store.run.day && store.run.day.date === D.date;
@@ -287,6 +364,10 @@ const SCREENS = {
         b.append(icon(pics[k](), 34), el('span', {}, el('b', { textContent: TD.TALENTS[k].nom }), el('span', { className: 'pips' }, ...[1, 2, 3].map(i => el('i', { className: i <= n ? 'on' : '' }))), el('small', { textContent: talentText(k, Math.max(1, Math.min(3, n + (full ? 0 : 1)))) }))); return b; })),
       btn('Tout reprendre', () => { store.tal = {}; persist(); go('talents'); }), btn('Retour', () => go('title'), 'go'));
   },
+  heroes: () => el('div', { className: 'box wide' }, el('h2', {}, 'Gardiens ', icon(ICONS.star(), 20), ` ${starsWon()}`), el('p', { className: 'small', textContent: 'Un gardien par partie, gratuit. Il monte de niveau tout seul et tu déclenches son pouvoir.' }),
+    el('div', { id: 'heroes' }, ...Object.keys(TD.HEROES).map(k => { const d = TD.HEROES[k], ok = joined(k), pic = icon(TD.towerSprite(k, 0, 1), 0); if (!ok) pic.style.filter = 'brightness(0) opacity(.55)';
+      const b = el('button', { className: 'guard' + (k === heroId() ? ' pick' : ''), disabled: !ok, onclick: () => { startAudio(); store.hero = k; persist(); snd.on({ k: 'heroUp' }); go('heroes'); } }, pic, el('b', { textContent: ok ? d.nom : '???' }), el('small', { textContent: ok ? d.titre : '' }), ok ? el('p', { textContent: d.txt }) : el('p', {}, 'Rejoint à ', icon(ICONS.star(), 15), ` ${d.stars}`), ok ? el('p', {}, el('b', { textContent: d.power.nom }), ' : ' + d.power.txt) : null); return b; })),
+    btn('Retour', () => go(heroBack), 'go')),
   reac: () => el('div', { className: 'box wide' }, el('h2', { textContent: 'Réactions' }), el('p', { textContent: "Deux familles de tours sur le même ennemi réagissent entre elles, bien plus fort si la seconde contre son élément." }),
     el('div', { id: 'reac' }, ...Object.keys(TD.REACTIONS).map(id => {
       const R = TD.REACTIONS[id], ok = store.reac.includes(id), [a, b] = id.split('+');
@@ -294,7 +375,7 @@ const SCREENS = {
       return el('div', {}, el('span', {}, pic(a), ' + ', pic(b)), el('b', { textContent: ok ? R.nom : '???' }), el('p', { className: 'small', textContent: ok ? R.txt : 'À découvrir' }));
     })), btn('Retour', () => go('dex'), 'go')),
   maps: () => {
-    const ids = Object.keys(TD.MAPS), diff = el('div', { className: 'row' }, ...Object.keys(TD.DIFFS).filter(d => !TD.DIFFS[d].crown || Object.values(store.stars).some(n => n > 2)).map(d => btn(TD.DIFFS[d].nom, () => { diffId = d; go('maps'); }, d === diffId ? 'pick' : '')), btn('Retour', () => go('title')));
+    const ids = Object.keys(TD.MAPS), diff = el('div', { className: 'row' }, ...Object.keys(TD.DIFFS).filter(d => !TD.DIFFS[d].crown || Object.values(store.stars).some(n => n > 2)).map(d => btn(TD.DIFFS[d].nom, () => { diffId = d; go('maps'); }, d === diffId ? 'pick' : '')), (() => { const b = btn('', () => { heroBack = 'maps'; go('heroes'); }, 'who'); b.append(icon(face(heroId()), 30), TD.HEROES[heroId()].nom); return b; })(), btn('Retour', () => go('title')));
     return el('div', { className: 'box wide' }, el('h2', { textContent: 'Choisis ta carte' }), el('div', { id: 'maps' }, ...ids.map((id, i) => {
       const ok = open(id) && (diffId !== 'cauchemar' || (store.stars[id] || 0) > 2), t = thumb(id, !ok);
       const st = el('span', { className: 'stars' }, ...[1, 2, 3].map(n => icon(n <= (store.stars[id] || 0) ? ICONS.star() : ICONS.nostar(), 16)), store.crowns[id] ? icon(ICONS.crown(), 16) : '');
@@ -303,7 +384,7 @@ const SCREENS = {
   },
   pause: () => el('div', { className: 'box' }, el('h2', { textContent: 'Pause' }), btn('Reprendre', () => go('play'), 'go'), btn('Réglages', () => { back = 'pause'; go('options'); }), btn('Recommencer', () => { newGame(); go('play'); }), btn('Menu', () => { newGame(); go('title'); })),
   over: () => el('div', { className: 'box' }, el('h2', { textContent: 'Le cristal est brisé' }), el('p', { textContent: `${sim.day ? 'Défi du jour' : TD.MAPS[mapId].nom + ', ' + sim.diff.nom} : vague ${sim.wave}, ${sim.kills} ennemis vaincus. ${sim.day ? 'Meilleur essai' : 'Record'} : ${(sim.day ? dayLog().best : store.best[mapId]) || 0}.` }), recap(), btn('Réessayer', () => { newGame(); go('play'); }, 'go'), btn('Menu', () => { newGame(); go('title'); })),
-  results: () => sim.day ? el('div', { className: 'box' }, el('h2', { textContent: 'Défi réussi !' }), el('p', {}, icon(ICONS.medal(), 54)), el('p', { textContent: `${store.medals} médaille${store.medals > 1 ? 's' : ''}. Chaque médaille vaut une étoile de talent.` }), starsLeft() ? btn('Talents', () => { newGame(); go('talents'); }, 'go') : null, btn('Menu', () => { newGame(); go('title'); }, starsLeft() ? '' : 'go')) : el('div', { className: 'box win' }, el('h2', { textContent: 'Victoire !' }), el('p', {}, ...[1, 2, 3].map(n => icon(n <= sim.diff.stars ? ICONS.star() : ICONS.nostar(), 32))), starsLeft() ? el('p', { textContent: `${starsLeft()} étoile${starsLeft() > 1 ? 's' : ''} à placer dans les talents` }) : null, el('p', { textContent: `Les ${sim.total} vagues sont repoussées, il te reste ${sim.lives} vies.` }), recap(), btn('Continuer en infini', () => { sim.goEndless(); hudKey = nextKey = ''; go('play'); }, 'go'), btn('Autre carte', () => { newGame(); go('maps'); }), starsLeft() ? btn('Talents', () => { newGame(); go('talents'); }) : null, btn('Menu', () => { newGame(); go('title'); })),
+  results: () => sim.day ? el('div', { className: 'box' }, el('h2', { textContent: 'Défi réussi !' }), el('p', {}, icon(ICONS.medal(), 54)), el('p', { textContent: `${store.medals} médaille${store.medals > 1 ? 's' : ''}. Chaque médaille vaut une étoile de talent.` }), joinCard(), featCard(), starsLeft() ? btn('Talents', () => { newGame(); go('talents'); }, 'go') : null, btn('Menu', () => { newGame(); go('title'); }, starsLeft() ? '' : 'go')) : el('div', { className: 'box win' }, el('h2', { textContent: 'Victoire !' }), el('p', {}, ...[1, 2, 3].map(n => icon(n <= sim.diff.stars ? ICONS.star() : ICONS.nostar(), 32))), starsLeft() && !(fresh && won.length) ? el('p', { textContent: `${starsLeft()} étoile${starsLeft() > 1 ? 's' : ''} à placer dans les talents` }) : null, el('p', { textContent: `Les ${sim.total} vagues sont repoussées, il te reste ${sim.lives} vies.` }), joinCard(), featCard(), recap(), btn('Continuer en infini', () => { sim.goEndless(); hudKey = nextKey = ''; go('play'); }, 'go'), btn('Autre carte', () => { newGame(); go('maps'); }), starsLeft() ? btn('Talents', () => { newGame(); go('talents'); }) : null, btn('Menu', () => { newGame(); go('title'); })),
 };
 /** A small picture of a map. */
 function thumb(id, dark) {
@@ -327,8 +408,8 @@ function keys() {
 
 // ---- Loop
 // Sprites are drawn once, one a frame while the title shows, so none stutters in during a fight
-const warm = []; if (view.three) for (const id in TD.MAPS) warm.push(() => thumb(id));
-for (const k in TD.ENEMIES) for (let f = 0; f < 4; f++) if (TD.ENEMIES[k].phases) for (const e of TD.ENEMIES[k].phases) warm.push(() => TD.enemySprite(k, f, false, e)); else if (TD.ENEMIES[k].shell) for (const e of ['coque', 'nu']) for (const w of [false, true]) warm.push(() => TD.enemySprite(k, f, w, e)); else { warm.push(() => TD.enemySprite(k, f, false)); if (!TD.ENEMIES[k].boss) warm.push(() => TD.enemySprite(k, f, true)); }
+const warm = []; if (view.three) for (const id in TD.MAPS) { const s = new TD.Sim({ map: id }); const job = () => view.prep(s) || (thumb(id), false); job.world = true; warm.push(job); }
+for (const k in TD.ENEMIES) for (let f = 0; f < 4; f++) if (TD.ENEMIES[k].phases) for (const e of TD.ENEMIES[k].phases) warm.push(() => TD.enemySprite(k, f, false, e)); else if (TD.ENEMIES[k].shell) for (const e of ['coque', 'nu']) for (const w of [false, true]) warm.push(() => TD.enemySprite(k, f, w, e)); else { if (TD.ENEMIES[k].burrow && view.three && !f) warm.push(() => { view.foe(k, 'sous'); }); warm.push(() => TD.enemySprite(k, f, false)); if (!TD.ENEMIES[k].boss) warm.push(() => TD.enemySprite(k, f, true)); }
 for (const k in TD.TOWERS) for (const f of [0, 1]) { for (const l of [1, 2, 3]) warm.push(() => TD.towerSprite(k, f, l, null)); for (const p of [0, 1]) warm.push(() => TD.towerSprite(k, f, 3, p)); }
 
 function step() {
@@ -337,9 +418,9 @@ function step() {
   if (scene !== 'play') return;
   if (auto && !sim.active && sim.wave > 0) { autoT += STEP; if (autoT > tune.waveBreath) { autoT = 0; sim.startWave(); } } else autoT = 0;
   for (let i = 0; i < speed; i++) sim.step(STEP);
-  for (const ev of sim.fx) { view.react(ev); snd.on(ev); if (ev.k === 'clear') keepRun(); if (ev.k === 'build') { buzz(12); const p = TD.PADS[sim.padAt(ev.x, ev.y)]; if (p) tip(`${p.nom} : ${p.txt}`, false, 3); } if (ev.k === 'leak') buzz(60); if (ev.k === 'boom') buzz(90); if (ev.k === 'wave') announce(ev.n); if (ev.k === 'react' && !store.reac.includes(ev.id)) { store.reac.push(ev.id); persist(); const R = TD.REACTIONS[ev.id]; tip(`Réaction découverte ! ${R.nom} : ${R.txt.toLowerCase()}`, false, 5); } if (ev.k === 'kill') replay($('h-money'), 'bump'); if (ev.k === 'leak') replay($('h-lives'), 'hurt'); if (ev.k === 'clear') tip(ev.early ? `Vague appelée en avance : +${ev.bonus} pièces` : `Vague ${ev.n} repoussée : +${ev.bonus} pièces`); }
+  for (const ev of sim.fx) { view.react(ev); snd.on(ev); count(ev); if (ev.k === 'clear') keepRun(); if (ev.k === 'build') { buzz(12); const p = TD.PADS[sim.padAt(ev.x, ev.y)]; if (p) tip(`${p.nom} : ${p.txt}`, false, 3); } if (ev.k === 'leak') buzz(60); if (ev.k === 'boom') buzz(90); if (ev.k === 'wave') announce(ev.n); if (ev.k === 'evt') hint(ev.what); if (ev.k === 'react' && !store.reac.includes(ev.id)) { store.reac.push(ev.id); persist(); const R = TD.REACTIONS[ev.id]; tip(`Réaction découverte ! ${R.nom} : ${R.txt.toLowerCase()}`, false, 5); } if (ev.k === 'kill') replay($('h-money'), 'bump'); if (ev.k === 'leak') replay($('h-lives'), 'hurt'); if (ev.k === 'clear') tip(ev.early ? `Vague appelée en avance : +${ev.bonus} pièces` : `Vague ${ev.n} repoussée : +${ev.bonus} pièces`); }
   sim.fx.length = 0;
-  if (sim.over) { const o = sim.over; record(); go(o === 'win' ? 'results' : 'over'); }
+  if (sim.over) { const o = sim.over; record(); checkFeats(); go(o === 'win' ? 'results' : 'over'); }
 }
 function drawFigures() {
   const g = view.g; g.fillStyle = '#7ccb70'; g.fillRect(0, 0, 512, 288); let i = 0;
@@ -348,16 +429,17 @@ function drawFigures() {
   let x = 30; for (const [k, st] of [['pagure', 'coque'], ['pagure', 'nu'], ['carabe', 'coque'], ['carabe', 'nu'], ['phenix'], ['leviathan'], ['avatar', 'feu']]) { const s = TD.enemySprite(k, 0, false, st); g.drawImage(s, x, 280 - s.height); x += s.width + 10; }
 }
 function drawFrame(dt = STEP) {
-  snd.play(scene === 'title' || scene === 'maps' || scene === 'dex' || scene === 'reac' || scene === 'day' || scene === 'talents' || scene === 'options' ? 'menu' : sim.enemies.some(e => e.def.boss) ? 'boss' : sim.mapId + (sim.active ? 'X' : '')); snd.danger = scene === 'play' && sim.lives < sim.maxLives * 0.34; snd.tick();
+  snd.play(scene === 'title' || scene === 'maps' || scene === 'dex' || scene === 'reac' || scene === 'day' || scene === 'talents' || scene === 'heroes' || scene === 'options' ? 'menu' : sim.enemies.some(e => e.def.boss) ? 'boss' : sim.mapId + (sim.active ? 'X' : '')); snd.danger = scene === 'play' && sim.lives < sim.maxLives * 0.34; snd.tick();
   if (scene === 'figures') { drawFigures(); return; }
-  for (let i = scene === 'play' || view.three ? 1 : 4; i-- && warm.length;) warm.shift()();
+  for (let i = scene === 'play' || view.three ? 1 : 4; i-- && warm.length;) { const n = scene === 'play' ? warm.findIndex(f => !f.world) : 0; if (n < 0) break; if (warm[n]() !== true) warm.splice(n, 1); } // the worlds wait for a menu
   view.draw(view.show ? demo : sim, view.show ? {} : ui, dt); hud(); tutorial();
+  if (heroBtn) { const c = sim.heroCd, n = Math.ceil(c), st = !sim.hero ? 'hero put' : c > 0 || !sim.active ? 'hero' : 'hero on'; if (heroBtn.n !== n) { heroBtn.n = n; heroBtn.lastChild.textContent = n || ''; } if (heroBtn.className !== st) heroBtn.className = st; heroBtn.children[1].style.setProperty('--cd', sim.hero ? (c / (sim.hero.def.power.cd * sim.mod('cd', 1)) * 100).toFixed(1) + '%' : '0%'); }
   for (const k in spellBtns) { const c = sim.cds[k], b = spellBtns[k], n = Math.ceil(c); if (b.n !== n) { b.n = n; b.lastChild.textContent = n || ''; } b.children[1].style.setProperty('--cd', (c / sim.cdOf(k) * 100).toFixed(1) + '%'); }
   const B = sim.enemies.find(e => e.def.boss); $('boss').classList.toggle('on', !!B);
   if (B && B.id !== bossSeen && B.d > 95 && scene === 'play') { bossSeen = B.id; snd.on({ k: 'boss' }); $('stage').classList.add('cine'); setTimeout(() => $('stage').classList.remove('cine'), 2600); $('banner').textContent = B.def.nom; replay($('banner'), 'on'); }
   if (B) { $('boss').firstChild.textContent = B.def.nom; const b = $('boss').querySelector('b'); b.style.width = Math.max(0, B.hp / B.max * 100) + '%'; b.style.background = TD.ELEMENTS[B.el].c; }
   if (foeT > 0 && scene === 'play' && (foeT -= dt) <= 0) $('foe').classList.remove('on');
-  if (tipT > 0 && (tipT -= dt) <= 0) $('tip').className = '';
+  if (tipT > 0 && (tipT -= dt) <= 0) { $('tip').className = ''; if (tips.length) { const [s, n] = tips.shift(); tip(s, false, n); } }
 }
 if (store.tuto == null) store.tuto = Object.keys(store.best).length ? TUTO.length : 0; // players from before the tutorial skip it
 $('hint').append('', el('button', { textContent: 'Passer', onclick: () => { store.tuto = TUTO.length; persist(); } })); $('point').append(icon(ICONS.finger()));
@@ -375,7 +457,7 @@ let last, acc = 0;
 let slow = 0;
 function tick() {
   const now = clock.now(), d = Math.min(now - last, 0.25); last = now; if (view.slow > 0) { view.slow -= d; acc += d * (scene === 'play' ? 0.25 : 1); } else acc += d;
-  if (scene === 'play' && !view.lite && !warm.length) { slow = Math.max(0, slow + (d > 0.03 && d < 0.2 ? d : -d * 2)); if (slow > 2) { slow = 0; if (view.three) { view.slower(); store.set.level = view.level; persist(); } else view.lite = true; } }
+  if (scene === 'play' && !view.lite && !warm.some(f => !f.world)) { slow = Math.max(0, slow + (d > 0.03 && d < 0.2 ? d : -d * 2)); if (slow > 2) { slow = 0; if (view.three) { view.slower(); store.set.level = view.level; persist(); } else view.lite = true; } }
   while (acc >= STEP) { step(); acc -= STEP; }
   drawFrame(d);
 }

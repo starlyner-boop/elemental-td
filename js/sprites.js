@@ -268,6 +268,9 @@
   };
   TD.TOWER_ART = T;
 
+  // The four with a trick borrow a figure of their element in this fallback view.
+  Object.assign(E, { taupe: f => E.braisillon(f), tortue: f => E.givrelin(f), voleur: f => E.sylphe(f), jumeau: f => E.etincelle(f) });
+
   // What each specialisation adds: [first form, second form]
   const SP = {
     lance: [s => s.poly([[19, 13], [34, 9], [34, 14], [21, 18]], 'laiton', 0.2).cyl(34, 7, 3, 9, 'laiton'), s => s.poly([[10, 14], [12, 2], [16, 12]], 'glace', 0.2).poly([[16, 11], [20, 0], [23, 12]], 'glace', 0.3).cyl(10, 28, 17, 2, 'glace')],

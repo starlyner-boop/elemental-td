@@ -50,7 +50,6 @@
           if (v > 0.8 && (ix === 6 || ix === 7) && iy === 9) c = th.road[2];
           if (n > half - 1.4) c = th.road[2]; else if (n > half - 3) c = th.road[1];
         } else if (n < half + 1.3) c = th.edge; else if (n < half + 2.6) c = th.g[2];
-        if (x < 122 && y > 260) { const px = x % 20, py = (y - 261) % 14, off = ((y - 261) / 14 | 0) % 2 ? 10 : 0; c = y === 261 || x === 121 ? '#383c48' : (x + off) % 20 === 0 || py === 13 ? '#70788c' : (px + py) % 11 === 0 ? '#c0ccd8' : '#98a4b4'; }
         put(i, c);
       }
       g.putImageData(im, 0, 0);
@@ -62,8 +61,8 @@
         g.fillStyle = c; for (let i = 0; i < 8; i++) { const a = i * 0.785; g.fillRect(Math.round(x + Math.cos(a) * 9) - 1, Math.round(y + Math.sin(a) * 5.6) - 1, 2, 2); } g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 2, 2, 1);
       }
       const props = [], theme = sim.map.theme || 'pre';
-      for (let ty = 1; ty < 17; ty++) for (let tx = 0; tx < 32; tx++) { // decoration, clear of the road, the water and the paved corner
-        const v = rnd(tx * 7 + 3, ty * 13 + 5), x = tx * 16 + 8 + Math.round(rnd(ty, tx) * 6 - 3), y = ty * 16 + 14; if (v > 0.1 || y > 280 || (x < 136 && y > 250) || near[Math.min(H - 1, y - 6) * W + x] < half + 14) continue;
+      for (let ty = 1; ty < 17; ty++) for (let tx = 0; tx < 32; tx++) { // decoration, clear of the road, and the water
+        const v = rnd(tx * 7 + 3, ty * 13 + 5), x = tx * 16 + 8 + Math.round(rnd(ty, tx) * 6 - 3), y = ty * 16 + 14; if (v > 0.1 || y > 280 || near[Math.min(H - 1, y - 6) * W + x] < half + 14) continue;
         if ((sim.map.pads || []).some(o => Math.hypot(x - o[0] * K, y - o[1] * K) < 26)) continue;
         if (sim.map.rocks.some(o => Math.hypot(x - o[0] * K, y - o[1] * K) < o[2] * K + 12)) continue;
         const n = v < 0.05 ? 0 : v < 0.075 ? 1 : 2; g.drawImage(TD.decorSprite(theme, n), x - 9, y - 14); if (n === 0 && theme === 'pre') { g.drawImage(TD.decorSprite(theme, 0), x - 1, y - 11); }
@@ -75,6 +74,15 @@
       }
       for (const [s, x, y] of props.sort((a, b) => a[2] - b[2])) { this.shadow(g, x, y - 1, s.width * 0.42, 4); g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height + 1)); }
       return cv;
+    }
+    /** What the world does of its own, in plain shapes. */
+    event(sim, g) {
+      const k = sim.evK, v = sim.ev, t = this.t, at = sim.evAt.map(q => [q[0] * K, q[1] * K]), arrow = (x, y) => { y -= Math.abs(Math.sin(t * 5)) * 3; for (let i = 0; i < 5; i++) { g.fillStyle = '#ffd23c'; g.fillRect(Math.round(x - 4 + i), Math.round(y + i), 9 - i * 2, 1); } g.fillRect(Math.round(x - 1), Math.round(y - 4), 3, 4); }; if (!k) return;
+      if (k === 'papillon' && v.fly && v.fly.x != null) { const x = v.fly.x * K, y = v.fly.y * K - 16, w = 2 + Math.abs(Math.sin(t * 14)) * 5; this.disc(x - w, y, 4, '#ffb01c'); this.disc(x + w, y, 4, '#ffd23c'); g.fillStyle = '#7a4a0c'; g.fillRect(Math.round(x), Math.round(y - 4), 1, 9); }
+      if (k === 'rocher') { const rock = (x, y) => { this.disc(x, y, 12, '#5a2c1c'); this.disc(x, y, 11, '#a85c38'); this.disc(x - 3, y - 4, 5, '#d08858'); }; if (!v.wait) { rock(at[0][0], at[0][1] - 5); if (sim.active) arrow(at[0][0], at[0][1] - 26); } if (v.d != null) rock(v.x * K, v.y * K - 5); }
+      if (k === 'potiron') v.age.forEach((a, i) => { const [x, y] = at[i], r = 2 + a * 2.6; this.disc(x, y, r + 1, '#7a3408'); this.disc(x, y, r, a ? '#f0842c' : '#58a03c'); if (a) { g.fillStyle = '#58a03c'; g.fillRect(Math.round(x - 1), Math.round(y - r - 3), 3, 3); } if (a === 3) arrow(x, y - 22); });
+      for (const o of sim.towers) { const x = o.x * K, y = o.y * K; if (o.ice > 0 && o.stun > 0) { g.globalAlpha = 0.6; g.fillStyle = '#b8ecfc'; g.fillRect(Math.round(x - 11), Math.round(y - 22), 22, 26); g.globalAlpha = 1; for (let i = 0; i < o.ice; i++) { g.fillStyle = '#ffffff'; g.fillRect(Math.round(x - 7 + i * 5), Math.round(y - 28), 3, 3); } arrow(x, y - 38); } if (o.over > 0 || o.id === v.mark) this.ring(x, y, o.over > 0 ? 13 : 11 + v.left * 5, '#ffe95c', 'rgba(255,233,92,.18)'); }
+      if (k === 'eruption') { const [x, y] = at[0], f = v.left > 0 ? v.left / sim.evD.hold : v.heat / sim.evD.need; g.fillStyle = '#1c2540'; g.fillRect(Math.round(x - 14), Math.round(y + 12), 28, 5); g.fillStyle = v.left > 0 ? '#ff4a38' : '#ffa02c'; g.fillRect(Math.round(x - 13), Math.round(y + 13), Math.round(26 * Math.min(1, f)), 3); if (v.left > 0) { this.disc(x, y, 9 + Math.sin(t * 9) * 2, '#ffb03c'); arrow(x, y - 22); } }
     }
     disc(x, y, r, c) { const g = this.g; g.fillStyle = c; x = Math.round(x); y = Math.round(y); for (let j = -Math.floor(r); j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); if (w) g.fillRect(x - w, y + j, w * 2, 1); } }
     /** Weather and small life, a pure function of time. */
@@ -185,11 +193,12 @@
       if (!this.lite) this.ambient(sim);
       if (sim.over === 'win' && !this.lite && Math.random() < dt * 5) this.burst(30 + Math.random() * 450, 20 + Math.random() * 90, [['#ffe95c', '#ffffff', '#f0702a'], ['#88bcff', '#ffffff', '#4c8cec'], ['#90f0a8', '#ffffff', '#48c878'], ['#d0b0ff', '#ffffff', '#a070f0']][Math.floor(Math.random() * 4)], 26, 80, 1, 20);
       for (const m of sim.meteors) { const f = m.t / 0.55, x = m.x * K + f * 60, y = m.y * K - f * 190; this.ring(m.x * K, m.y * K, m.r * K, '#ff8a2c', 'rgba(60,20,10,.25)'); for (let i = 0; i < 6; i++) { g.fillStyle = ['#ffe070', '#ffa03c', '#f0702a', '#cc3c1c', '#7d4a48', '#5a3438'][i]; g.fillRect(Math.round(x + i * 3 - 6), Math.round(y - i * 8 - 6), 12 - i, 12 - i); } g.fillStyle = '#2e1a1c'; g.fillRect(Math.round(x - 8), Math.round(y - 6), 14, 14); g.fillStyle = '#7d4a48'; g.fillRect(Math.round(x - 7), Math.round(y - 5), 12, 12); g.fillStyle = '#ffa03c'; g.fillRect(Math.round(x - 4), Math.round(y - 2), 5, 3); }
+      this.event(sim, g);
       if (sim.haste > 0) for (const t of sim.towers) { g.fillStyle = '#ffe95c'; const q = (this.t * 30 + t.id * 7) % 20; g.fillRect(Math.round(t.x * K - 13), Math.round(t.y * K - q), 1, 4); g.fillRect(Math.round(t.x * K + 13), Math.round(t.y * K - (q + 10) % 20), 1, 4); }
       if (this.flash && this.flash.t > 0) { this.flash.t -= dt; g.fillStyle = `rgba(${this.flash.c},${Math.max(0, this.flash.t).toFixed(2)})`; g.fillRect(0, 0, W, H); }
       if (ui.aim) this.ring(ui.aim.x * K, ui.aim.y * K, TD.SPELLS.meteore.r * K, '#ff8a2c', 'rgba(255,138,44,.3)');
       if (ui.ghost) {
-        const { x, y, ok, kind } = ui.ghost, d = TD.TOWERS[kind], s = TD.towerSprite(kind, 0, 1);
+        const { x, y, ok, kind } = ui.ghost, d = TD.TOWERS[kind] || TD.HEROES[kind], s = TD.towerSprite(kind, 0, 1);
         this.ring(x * K, y * K, d.range * K, ok ? '#ffffff' : '#ff5050', ok ? 'rgba(255,255,255,.2)' : 'rgba(240,60,60,.28)');
         g.globalAlpha = ok ? 0.95 : 0.55; g.drawImage(s, Math.round(x * K - s.width / 2 + 1), Math.round(y * K - 38)); g.globalAlpha = 1;
       }
@@ -204,10 +213,11 @@
       if (t.stun > 0) for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#ffe95c' : '#b89cf8'; g.fillRect(Math.round(x - 12 + (Math.random() * 24)), Math.round(y - 28 + Math.random() * 28), 3, 1); }
     }
     enemy(e, sim) {
+      if (e.under > 0) { const x = e.x * K, y = e.y * K; this.disc(x, y, 7, '#5a2c1c'); this.disc(x - 1, y - 2, 5, '#a87040'); return; }
       const g = this.g, def = e.def, fast = def.speed > 60 ? 9 : 5, s = TD.enemySprite(e.k, Math.floor((sim.t - e.born) * fast) % 4, e.hit > 0.55 && !def.boss, def.phases ? e.el : def.shell ? (e.sh > 0 ? 'coque' : 'nu') : undefined);
       const fly = def.fly ? 14 + Math.round(Math.sin((sim.t - e.born) * 3) * 2) : (def.el === 'vent' && !(e.sh > 0 && def.shell)) || e.k === 'phenix' ? 6 + Math.round(Math.sin((sim.t - e.born) * 5) * 1.5) : 0, x = Math.round(e.x * K), y = Math.round(e.y * K) + 5;
       this.shadow(g, x, y - 1, s.width * (fly ? 0.26 : 0.36), s.width > 30 ? 4 : 2);
-      g.save(); g.translate(x, y - fly); if (e.flip < 0) g.scale(-1, 1); g.drawImage(s, -(s.width >> 1), -s.height); g.restore();
+      g.save(); g.translate(x, y - fly); if (e.flip < 0) g.scale(-1, 1); if (e.down > 0) { g.globalAlpha = 0.5; g.translate(0, -6); g.rotate(1.4); } g.drawImage(s, -(s.width >> 1), -s.height); g.restore();
       if (this.enemyExtra) this.enemyExtra(e, x, y - fly, s, sim);
       if (e.gold) { const q = Math.floor(this.t * 6 + e.id); for (let i = 0; i < 4; i++) { const a = (q * 1.7 + i * 1.571) % 6.283; g.fillStyle = (q + i) % 2 ? '#fffcd8' : '#ffe95c'; g.fillRect(Math.round(x + Math.cos(a) * s.width * 0.55), Math.round(y - fly - s.height * 0.5 + Math.sin(a) * s.height * 0.5), 2, 2); } const cy = y - fly - s.height - 5; g.fillStyle = '#7a4a0c'; g.fillRect(x - 6, cy, 12, 6); g.fillStyle = '#ffcc3c'; g.fillRect(x - 5, cy + 3, 10, 2); for (const c of [-5, -1, 3]) g.fillRect(x + c, cy + 1, 2, 2); }
       if (e.sh > 0 && def.shell) { this.bar(x, y - s.height - fly - 8, 20, e.sh / e.shMax, TD.ELEMENTS[def.shell.el].c); }

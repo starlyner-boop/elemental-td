@@ -58,6 +58,9 @@
       this.enemies = []; this.towers = []; this.shots = []; this.pools = []; this.meteors = []; this.queue = [];
       this.fx = []; this.wantFx = !!opts.fx; // events for the screen and the sound
       this.kills = 0; this.reacts = 0; this.leaks = {}; this.golds = 0; this.cds = {}; for (const k in TD.SPELLS) this.cds[k] = 0; this.haste = 0;
+      this.heroK = TD.HEROES[opts.hero] ? opts.hero : null; this.hero = null; this.heroOff = null; this.heroCd = 0; this.rush = 0; // heroOff: what a lifted guardian keeps
+      this.rot = this.day ? this.day.rot : this.map.rot || 0; [this.evK, this.evAt] = this.map.event || [null, []]; this.evD = TD.EVENTS[this.evK] || null;
+      this.ev = { t: 5, wait: this.evK === 'rocher' ? this.evD.first : 0, age: this.evK === 'potiron' ? [...this.evD.start] : [], heat: 0, fly: null, d: null, mark: 0, left: 0 };
     }
     /** The value a daily rule gives to a field, or the usual one. */
     mod(f, usual) { for (const k of this.mods) if (TD.MODS[k][f] != null) return TD.MODS[k][f]; return usual; }
@@ -78,13 +81,16 @@
     /** A wave's groups; past the last one, endless mode replays the hardest ten, ever larger. */
     waveDef(n) {
       const W = TD.WAVES; if (n > this.total) return null;
-      if (n <= W.length) return this.day && this.day.rot ? W[n - 1].map(([k, ...q]) => [this.turn(k), ...q]) : W[n - 1];
+      if (n <= W.length) {
+        const w = this.rot ? W[n - 1].map(([k, ...q]) => [this.turn(k), ...q]) : W[n - 1], G = TD.DAY_GIANTS; if (!this.day || n < G.from || (n - G.from) % G.every || w.some(g => TD.ENEMIES[g[0]].boss)) return w;
+        const el = TD.ENEMIES[w[0][0]].el, big = TD.KINDS.find(k => TD.ENEMIES[k].el === el && TD.ENEMIES[k].armor); return big ? [...w, [big, G.n + Math.floor(n / G.per), G.gap, G.delay]] : w;
+      }
       if (!this.endless) return null;
       const x = n - W.length, base = W[W.length - 10 + (x - 1) % 10];
-      return base.map(([k, c, gap, delay]) => [k, TD.ENEMIES[k].boss ? 1 + Math.floor(x / 20) : Math.round(c * (1 + x * 0.04)), gap / (1 + x * 0.03), delay]);
+      return base.map(([k, c, gap, delay]) => [this.turn(k), TD.ENEMIES[k].boss ? 1 + Math.floor(x / 20) : Math.round(c * (1 + x * 0.04)), gap / (1 + x * 0.03), delay]);
     }
-    /** The daily challenge turns the wheel: each base kind becomes the one of another element. */
-    turn(k) { const f = TD.FLYERS.indexOf(k); if (f >= 0) return TD.FLYERS[(f + this.day.rot) % 4]; const i = TD.KINDS.indexOf(k); return i < 0 ? k : TD.KINDS[(i + this.day.rot * 2) % 8]; }
+    /** A world, or the daily challenge, turns the wheel: each base kind becomes the one of another element. */
+    turn(k) { const f = TD.FLYERS.indexOf(k); if (f >= 0) return TD.FLYERS[(f + this.rot) % 4]; const s = TD.SPECIALS.indexOf(k); if (s >= 0) return TD.SPECIALS[(s + this.rot) % 4]; const i = TD.KINDS.indexOf(k); return i < 0 ? k : TD.KINDS[(i + this.rot * 2) % 8]; }
     /** After a win: the same defence against waves without end. */
     goEndless() { this.endless = true; this.over = null; }
     hpScale(n) { return cfg('hpMult') * this.diff.hp * (this.map.hp || 1) * (this.day ? cfg('dayHp') : 1) * Math.pow(cfg('hpGrowth'), n - 1); }
@@ -94,10 +100,10 @@
       if (this.over || (this.active && !this.canCall())) return false;
       const def = this.waveDef(this.wave + 1);
       if (!def) return false;
-      if (this.active) { const bonus = Math.round(this.bonus() * (1 + cfg('earlyBonus'))); this.money += bonus; this.emit('clear', { n: this.wave, bonus, early: true }); this.saved = this.snapshot(); }
+      if (this.active) { const bonus = Math.round(this.bonus() * (1 + cfg('earlyBonus'))); this.money += bonus; this.emit('clear', { n: this.wave, bonus, early: true }); this.heroWave(); this.waveEvent(); this.saved = this.snapshot(); }
       this.wave++; this.active = true;
       this.queue = [];
-      for (const [k, n, gap, delay] of def) for (let i = 0; i < n; i++) this.queue.push({ k, at: this.t + delay + i * gap, road: i % this.roads.length });
+      for (const [k, n, gap, delay] of def) for (let i = 0; i < n; i++) this.queue.push({ k, at: this.t + delay + i * gap, road: (TD.ENEMIES[k].twin ? i >> 1 : i) % this.roads.length });
       this.queue.sort((a, b) => a.at - b.at);
       if (this.wave >= TD.GOLD.from && !def.some(g => TD.ENEMIES[g[0]].boss)) for (let i = this.mod('gold', 1); i--;) this.queue[Math.floor((0.3 + this.rng() * 0.6) * this.queue.length)].gold = true;
       this.emit('wave', { n: this.wave });
@@ -109,7 +115,8 @@
       if (def.shield) e.sh = e.shMax = Math.round(hp * def.shield);
       if (!e.sh && def.r < 25 && this.mod('shield', 0)) e.sh = e.shMax = Math.round(hp * this.mod('shield', 0));
       if (def.shell) { e.sh = e.shMax = Math.round(hp * def.shell.part); e.el = def.shell.el; }
-      e.pw = 1 + this.rng() * 1.5; e.boost = 0; e.boostX = 1;
+      e.pw = 1 + this.rng() * 1.5; e.boost = 0; e.boostX = 1; if (def.burrow) { e.under = 0; e.dig = 1.5 + this.rng() * 1.5; }
+      if (def.twin) { const m = this.lone && this.enemies.find(o => o.id === this.lone && !o.dead); if (m) { m.mate = e.id; e.mate = m.id; this.lone = 0; } else this.lone = e.id; }
       this.place(e); this.enemies.push(e);
       return e;
     }
@@ -124,14 +131,14 @@
       this.cds[k] = this.cdOf(k);
       if (p.aim) this.meteors.push({ x, y, t: 0.55, r: p.r, dmg: p.dmg * this.hpScale(this.wave) });
       if (p.slow) for (const e of this.enemies) { e.slow = Math.max(e.slowT > 0 ? e.slow : 0, p.slow * (e.def.boss ? 0.6 : 1)); e.slowT = p.for; }
-      if (p.x) { this.haste = p.for; for (const t of this.towers) t.stun = 0; }
+      if (p.x) { this.haste = p.for; for (const t of this.towers) t.stun = t.ice = 0; }
       this.emit('spell', { x: x || (this.map.size || [1280])[0] / 2, y: y || (this.map.size || [0, 720])[1] / 2, spell: k });
       return true;
     }
     cdOf(k) { return TD.SPELLS[k].cd * this.mod('cd', 1) * (1 - this.tal('grimoire')); }
     stepSpells(dt) {
       if (this.active) for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
-      this.haste = Math.max(0, this.haste - dt);
+      this.haste = Math.max(0, this.haste - dt); this.rush = Math.max(0, this.rush - dt); if (this.active) this.heroCd = Math.max(0, this.heroCd - dt);
       if (this.active && this.mod('bolt', 0) && (this.boltT += dt) > this.mod('bolt', 0)) { // the storm rule
         this.boltT = 0; const free = this.towers.filter(t => t.stun <= 0 && !t.s.guarded && !t.s.guard), t = free[Math.floor(this.rng() * free.length)];
         if (t) { t.stun = 2.5; this.emit('shock', { x: t.x + 60, y: -20, x2: t.x, y2: t.y - 20 }); }
@@ -143,6 +150,78 @@
       this.meteors = this.meteors.filter(m => m.t > 0);
     }
 
+    // ---- What the world does of its own
+    /** One step of the world's event. */
+    stepEvent(dt) {
+      const p = this.evD, v = this.ev; if (!p) return; const [w, h] = this.map.size, due = () => this.active && this.wave >= (p.from || 1) && (v.t -= dt) <= 0, again = () => { v.t = p.every * (0.8 + this.rng() * 0.4); };
+      if (this.evK === 'papillon') {
+        if (!v.fly && due()) { v.fly = { t: 0, dir: this.rng() < 0.5 ? 1 : -1, y0: h * (0.3 + this.rng() * 0.4), ph: this.rng() * 6 }; again(); this.emit('evt', { what: 'papillon', x: w / 2, y: h / 2 }); }
+        const f = v.fly; if (f) { f.t += dt; f.x = f.dir > 0 ? f.t * p.speed - 30 : w + 30 - f.t * p.speed; f.y = f.y0 + Math.sin(f.t * 1.4 + f.ph) * 62; if (f.t * p.speed > w + 60) v.fly = null; }
+      } else if (this.evK === 'rocher' && v.d != null) {
+        v.d -= p.speed * dt; const r = this.roads[0], q = r.at(v.d); v.x = q.x; v.y = q.y;
+        for (const e of [...this.enemies]) if (!e.dead && !e.def.fly && !v.hit.includes(e.id) && Math.hypot(e.x - q.x, e.y - q.y) < p.r + e.r * 0.4) { v.hit.push(e.id); if (!e.def.boss) { e.d = Math.max(0, e.d - p.push * (e.r > 25 ? 0.5 : 1)); this.place(e); } this.damage(e, p.dmg * this.hpScale(this.wave), null); this.emit('evt', { what: 'choc', x: e.x, y: e.y }); }
+        if (v.d < 70) { v.d = null; this.emit('evt', { what: 'casse', x: q.x, y: q.y }); }
+      } else if (this.evK === 'blizzard') {
+        if (due()) { again(); const t = this.anyTower(); if (t) { t.stun = p.for; t.ice = p.taps; this.emit('evt', { what: 'gel', x: t.x, y: t.y }); } }
+      } else if (this.evK === 'foudre') {
+        if (!v.mark && due()) { again(); const t = this.anyTower(); if (t) { v.mark = t.id; v.left = p.warn; this.emit('evt', { what: 'vise', x: t.x, y: t.y }); } }
+        else if (v.mark && (v.left -= dt) <= 0) { const t = this.towers.find(o => o.id === v.mark); v.mark = 0; if (t) { t.over = p.for; t.stun = 0; this.emit('evt', { what: 'charge', x: t.x, y: t.y }); } }
+      } else if (this.evK === 'eruption' && v.left > 0 && this.active && (v.left -= dt) <= 0) {
+        v.heat = 0; const [x, y] = this.evAt[0]; for (let i = 0; i < p.hits; i++) { const t = this.anyTower(); if (t) { t.stun = p.stun; this.emit('evt', { what: 'crache', x, y, x2: t.x, y2: t.y }); } }
+      }
+    }
+    /** A tower at random among those that work, not under a Faraday cage; never the guardian. */
+    anyTower() { const L = this.towers.filter(t => !t.def.hero && t.stun <= 0 && !t.s.guarded && !t.s.guard); return L[Math.floor(this.rng() * L.length)] || null; }
+    /** Between two waves: the boulder comes back, the pumpkins grow, the ripe ones rot. */
+    waveEvent() { const v = this.ev; if (v.wait > 0 && --v.wait === 0) this.emit('evt', { what: 'pret', x: this.evAt[0][0], y: this.evAt[0][1] }); v.age = v.age.map((a, i) => { if (a < this.evD.gain.length - 1) { if (a + 1 === this.evD.gain.length - 1) this.emit('evt', { what: 'mur', x: this.evAt[i][0], y: this.evAt[i][1] }); return a + 1; } this.emit('evt', { what: 'pourri', x: this.evAt[i][0], y: this.evAt[i][1] }); return 0; }); }
+    /** A finger on the map. Returns whether the world's event took it. */
+    poke(x, y) {
+      const p = this.evD, v = this.ev, near = (q, r) => Math.hypot(q[0] - x, q[1] - y) < r; if (!p || this.over) return false;
+      if (this.evK === 'papillon' && v.fly && near([v.fly.x, v.fly.y - 40], p.r)) { const n = Math.round(p.coins + p.step * this.wave); this.money += n; this.emit('evt', { what: 'attrape', x: v.fly.x, y: v.fly.y, n }); v.fly = null; return true; }
+      if (this.evK === 'rocher' && this.active && !v.wait && v.d == null && near([this.evAt[0][0], this.evAt[0][1] - 12], 50)) { const r = this.roads[0]; let b = 0, m = 1e9; for (let d = 0; d < r.len; d += 8) { const q = r.at(d), l = Math.hypot(q.x - this.evAt[0][0], q.y - this.evAt[0][1]); if (l < m) { m = l; b = d; } } v.d = b; v.hit = []; v.wait = p.rest; const q = r.at(b); v.x = q.x; v.y = q.y; this.emit('evt', { what: 'roule', x: q.x, y: q.y }); return true; }
+      if (this.evK === 'potiron') { const i = this.evAt.findIndex((q, j) => v.age[j] > 0 && near([q[0], q[1] - 10], 44)); if (i < 0) return false; const n = p.gain[v.age[i]]; this.money += n; v.age[i] = 0; this.emit('evt', { what: 'cueille', x: this.evAt[i][0], y: this.evAt[i][1], n }); return true; }
+      if (this.evK === 'blizzard') { const t = this.towers.find(o => o.ice > 0 && o.stun > 0 && near([o.x, o.y - 20], 52)); if (!t) return false; if (--t.ice <= 0) t.stun = 0; this.emit('evt', { what: t.ice > 0 ? 'fele' : 'libre', x: t.x, y: t.y }); return true; }
+      if (this.evK === 'foudre' && v.mark) { let b = null, m = 52; for (const o of this.towers) { const l = Math.hypot(o.x - x, o.y - 20 - y); if (!o.def.hero && l < m) { m = l; b = o; } } if (!b || b.id === v.mark) return false; v.mark = b.id; this.emit('evt', { what: 'vise', x: b.x, y: b.y, moved: true }); return true; }
+      if (this.evK === 'eruption' && v.left > 0 && this.active && near([this.evAt[0][0], this.evAt[0][1] - 10], 58)) {
+        v.heat = 0; v.left = 0; this.emit('evt', { what: 'eruption', x: this.evAt[0][0], y: this.evAt[0][1] }); const L = this.enemies.filter(e => !e.dead && !e.def.fly && e.d > 0);
+        for (let i = 0; i < p.bombs; i++) { const e = L.length ? L[Math.floor(this.rng() * L.length)] : null, r = this.roads[i % this.roads.length], t = 0.6 + i * 0.17, q = e ? this.way(e).at(e.d + this.speedOf(e) * t) : r.at(r.len * (0.2 + this.rng() * 0.6)); this.meteors.push({ x: q.x, y: q.y, t, r: p.r, dmg: p.dmg * this.hpScale(this.wave) }); }
+        return true;
+      }
+      return false;
+    }
+
+    // ---- The guardian
+    /** Sets the guardian on the map; a lifted one keeps its level. */
+    placeHero(x, y) {
+      if (!this.heroK || this.hero || this.over || this.canPlace(x, y)) return null;
+      const t = Object.assign({ id: this.id++, k: this.heroK, def: TD.HEROES[this.heroK], x, y, cd: 0.2, paid: 0, ang: 0, kick: 0, lvl: 1, xp: 0, spec: null, stun: 0, dealt: 0, kills: 0, mode: 'premier' }, this.heroOff, { x, y });
+      this.heroOff = null; this.hero = t; this.towers.push(t); this.refresh(); this.emit('build', { x, y, tower: t.k, hero: true }); return t;
+    }
+    /** Takes the guardian back in hand, only between two waves. */
+    liftHero() {
+      const t = this.hero; if (!t || this.active || this.over) return false;
+      this.heroOff = { lvl: t.lvl, xp: t.xp, dealt: t.dealt, kills: t.kills, mode: t.mode }; this.hero = null; this.towers.splice(this.towers.indexOf(t), 1); this.refresh(); this.emit('sell', { x: t.x, y: t.y, hero: true }); return true;
+    }
+    /** Experience still needed in all for a guardian's next level. */
+    need(t) { return cfg('heroNeed') + cfg('heroNeedStep') * t.lvl; }
+    learn(n) {
+      const t = this.hero; if (!t || t.lvl >= cfg('heroMax')) return; let up = false; t.xp += n;
+      while (t.lvl < cfg('heroMax') && t.xp >= this.need(t)) { t.xp -= this.need(t); t.lvl++; up = true; }
+      if (up) { this.refresh(); this.emit('heroUp', { x: t.x, y: t.y, lvl: t.lvl }); }
+    }
+    /** The end of a wave for the guardian: what it learnt, and its coins. */
+    heroWave() { const t = this.hero; if (!t) return; if (t.def.coins) { const n = t.def.coins[0] + t.def.coins[1] * t.lvl; this.money += n; this.emit('coins', { x: t.x, y: t.y, n }); } this.learn(cfg('heroWaveXp')); }
+    /** The guardian's power. Returns whether it went off. */
+    heroCast() {
+      const t = this.hero, p = t && t.def.power; if (!t || this.over || !this.active || this.heroCd > 0 || t.stun > 0) return false;
+      this.heroCd = p.cd * this.mod('cd', 1); const dmg = t.s.dmg * (p.x || 1); t.kick = 1; this.emit('hero', { x: t.x, y: t.y, hero: t.k, r: p.r || 0 });
+      if (p.stun) for (const e of [...this.enemies]) if (!e.dead && !e.def.fly && Math.hypot(e.x - t.x, e.y - t.y) < p.r) { e.stun = Math.max(e.stun, p.stun * (e.def.boss ? 0.3 : 1)); e.stunCd = 2.5; this.damage(e, dmg, t); }
+      if (p.n) { const L = this.enemies.filter(e => !e.dead && e.d > 0).sort((a, b) => (this.way(a).len - a.d) - (this.way(b).len - b.d)); for (let i = 0; i < p.n && L.length; i++) { const e = L[i % L.length], a = i / p.n * Math.PI * 2; this.shots.push({ t, e, k: t.k, x: t.x + Math.cos(a) * 30, y: t.y - 40 + Math.sin(a) * 20, tx: e.x, ty: e.y, dmg, left: 0, seen: [e] }); } }
+      if (p.push) for (const e of this.enemies) if (!e.dead) { e.d = Math.max(0, e.d - p.push * (e.def.boss ? 0.15 : e.r > 25 ? 0.5 : 1)); e.slow = Math.max(e.slowT > 0 ? e.slow : 0, p.slow * (e.def.boss ? 0.4 : 1)); e.slowT = Math.max(e.slowT, p.for); this.place(e); }
+      if (t.def.coins) this.rush = p.for;
+      return true;
+    }
+
     // ---- Towers
     canPlace(x, y) {
       const R = TD.TOWER_R;
@@ -150,7 +229,7 @@
       if (x < R || y < R + 14 || x > w - R || y > h - R) return 'bord';
       if (this.roads.some(r => r.dist(x, y) < TD.PATH_HALF + R - 4)) return 'chemin';
       if (this.towers.some(t => Math.hypot(t.x - x, t.y - y) < R * 2 - 2)) return 'tour';
-      if (this.map.rocks.some(o => Math.hypot(o[0] - x, o[1] - y) < o[2] + R - 6)) return 'obstacle';
+      if (this.map.rocks.some(o => Math.hypot(o[0] - x, o[1] - y) < o[2] + R - 6) || this.evAt.some(o => Math.hypot(o[0] - x, o[1] - y) < 20 + R)) return 'obstacle';
       return null;
     }
     /** The nearest place a tower fits, within a finger's width; the point itself when none does. */
@@ -161,14 +240,15 @@
       return { x, y };
     }
     /** The run between two waves as plain data, and back. */
-    snapshot() { return { len: Math.round(this.roads[0].len), t: Math.round(this.t), leaks: Object.assign({}, this.leaks), golds: this.golds, reacts: this.reacts, day: this.day, talents: this.talents, max: this.maxLives, map: this.mapId, diff: this.diffId, endless: this.endless, seed: this.seed, wave: this.wave, money: this.money, lives: this.lives, kills: this.kills, cds: Object.assign({}, this.cds), towers: this.towers.map(t => [t.k, Math.round(t.x), Math.round(t.y), t.lvl, t.spec, t.paid, t.mode, Math.round(t.dealt), t.kills]) }; }
+    snapshot() { return { len: Math.round(this.roads[0].len), t: Math.round(this.t), leaks: Object.assign({}, this.leaks), golds: this.golds, reacts: this.reacts, day: this.day, talents: this.talents, max: this.maxLives, map: this.mapId, diff: this.diffId, endless: this.endless, seed: this.seed, wave: this.wave, money: this.money, lives: this.lives, kills: this.kills, cds: Object.assign({}, this.cds), ev: [this.ev.wait, [...this.ev.age], this.ev.heat], heroK: this.heroK, heroCd: this.heroCd, hero: this.hero ? [Math.round(this.hero.x), Math.round(this.hero.y), this.hero.lvl, this.hero.xp, Math.round(this.hero.dealt), this.hero.kills, this.hero.mode] : null, heroOff: this.heroOff, towers: this.towers.filter(t => !t.def.hero).map(t => [t.k, Math.round(t.x), Math.round(t.y), t.lvl, t.spec, t.paid, t.mode, Math.round(t.dealt), t.kills]) }; }
     static restore(d, opts = {}) {
       if (!d || !TD.MAPS[d.map] || !TD.DIFFS[d.diff] || !Array.isArray(d.towers)) return null;
-      const s = new Sim(Object.assign({ map: d.map, diff: d.diff, seed: d.seed, endless: d.endless, talents: d.talents, day: d.day }, opts)); s.seed = d.seed; s.t = d.t || 0; s.leaks = Object.assign({}, d.leaks); s.golds = d.golds || 0; s.reacts = d.reacts || 0; s.maxLives = d.max || s.maxLives;
-      Object.assign(s, { wave: d.wave, money: d.money, lives: d.lives, kills: d.kills }); Object.assign(s.cds, d.cds);
-      s.moved = d.towers.length > 0 && (d.len != null ? Math.abs(d.len - s.roads[0].len) > 2 : !!s.map.size); // the road was redrawn since: every tower is paid back whole
+      const s = new Sim(Object.assign({ map: d.map, diff: d.diff, seed: d.seed, endless: d.endless, talents: d.talents, day: d.day }, opts, d.heroK ? { hero: d.heroK } : {})); s.heroCd = d.heroCd || 0; s.seed = d.seed; s.t = d.t || 0; s.leaks = Object.assign({}, d.leaks); s.golds = d.golds || 0; s.reacts = d.reacts || 0; s.maxLives = d.max || s.maxLives;
+      Object.assign(s, { wave: d.wave, money: d.money, lives: d.lives, kills: d.kills }); Object.assign(s.cds, d.cds); if (d.ev) { s.ev.wait = d.ev[0]; if (d.ev[1].length === s.ev.age.length) s.ev.age = [...d.ev[1]]; s.ev.heat = s.evD && s.evD.need ? Math.min(d.ev[2], s.evD.need - 1) : 0; }
+      s.moved = (d.towers.length > 0 || !!d.hero) && (d.len != null ? Math.abs(d.len - s.roads[0].len) > 2 : !!s.map.size); // the road was redrawn since: every tower is paid back whole
       for (const [k, x, y, lvl, spec, paid, mode, dealt, kills] of d.towers) if (s.moved) s.money += paid; else if (TD.TOWERS[k]) s.towers.push({ id: s.id++, k, def: TD.TOWERS[k], x, y, cd: 0.2, paid, ang: 0, kick: 0, lvl, spec, stun: 0, dealt, kills, mode });
-      s.refresh(); return s;
+      if (d.hero) { const [x, y, lvl, xp, dealt, kills, mode] = d.hero; s.heroOff = { lvl, xp, dealt, kills, mode }; if (!s.moved) s.placeHero(x, y); } else if (d.heroOff) s.heroOff = d.heroOff;
+      s.fx.length = 0; s.refresh(); return s;
     }
     build(k, x, y) {
       const def = TD.TOWERS[k];
@@ -180,6 +260,7 @@
     }
     sellValue(t) { return Math.floor(t.paid * cfg('sellBack')); }
     sell(t) {
+      if (t.def.hero) { this.liftHero(); return; }
       const i = this.towers.indexOf(t);
       if (i < 0) return;
       this.money += this.sellValue(t); this.towers.splice(i, 1); this.refresh();
@@ -191,40 +272,42 @@
     padAt(x, y) { const p = (this.map.pads || []).find(q => Math.hypot(q[0] - x, q[1] - y) < 12); return p ? p[2] : null; }
     stats(t) {
       const b = TD.PADS[this.padAt(t.x, t.y)] || {}, d = t.def, n = t.lvl - 1, p = t.spec == null ? {} : TD.SPECS[t.k][t.spec];
-      const s = Object.assign({}, p, {
+      const s = d.hero ? { dmg: d.dmg * cfg('heroGrow') ** n * (b.dmg || 1), rate: d.rate * 1.02 ** n * (b.rate || 1), range: d.range * 1.015 ** n * (b.range || 1), splash: d.splash || 0, slow: d.slow, slowT: d.slowT, sky: d.sky } : Object.assign({}, p, {
         dmg: d.dmg * cfg('upDmg') ** n * (p.xdmg || 1) * (b.dmg || 1), rate: d.rate * cfg('upRate') ** n * (p.xrate || 1) * (b.rate || 1),
         range: d.range * cfg('upRange') ** n * (p.xrange || 1) * (b.range || 1), splash: p.splash || (d.splash || 0) * (p.xsplash || 1),
       });
       for (const o of this.towers) if (o !== t && o.spec != null && TD.SPECS[o.k][o.spec].guard && Math.hypot(o.x - t.x, o.y - t.y) < TD.SPECS[o.k][o.spec].guard) { if (!s.guarded) s.rate *= 1.15; s.guarded = true; }
+      const h = this.hero; if (h && h !== t && h.def.aura && Math.hypot(h.x - t.x, h.y - t.y) < h.def.aura) { s.rate *= h.def.auraX; s.aura = true; }
       return s;
     }
     /** Price of the next step: level 2, level 3, then a specialisation; null when complete. */
-    upgradeCost(t) { return t.spec != null ? null : Math.round(this.cost(t.k) * this.mod('up', 1) * cfg(['upCost2', 'upCost3', 'upCostSpec'][t.lvl - 1]) / 5) * 5; }
+    upgradeCost(t) { return t.spec != null || t.def.hero ? null : Math.round(this.cost(t.k) * this.mod('up', 1) * cfg(['upCost2', 'upCost3', 'upCostSpec'][t.lvl - 1]) / 5) * 5; }
     /** Raises a level, or at level 3 takes specialisation 0 or 1. */
     upgrade(t, spec) {
       const c = this.upgradeCost(t);
       if (c == null || this.money < c || this.over) return false;
       if (t.lvl === 3) { if (spec !== 0 && spec !== 1) return false; t.spec = spec; } else t.lvl++;
-      this.money -= c; t.paid += c; this.refresh(); this.emit('upgrade', { x: t.x, y: t.y, spec: t.spec });
+      this.money -= c; t.paid += c; this.refresh(); this.emit('upgrade', { x: t.x, y: t.y, spec: t.spec, who: t.k });
       return true;
     }
 
     target(t, skip) {
       let best = null, score = -Infinity;
       for (const e of this.enemies) {
-        if (e.dead || e.d < 20 || (e.def.fly && t.def.type === 'zone') || (skip && skip.includes(e))) continue;
+        if (e.dead || e.d < 20 || e.under > 0 || e.down > 0 || (e.def.fly && t.def.type !== 'rapide') || (skip && skip.includes(e))) continue;
         const dd = Math.hypot(e.x - t.x, e.y - t.y);
         if (dd > t.s.range + e.r * 0.5) continue;
         const left = this.way(e).len - e.d;
         const v = t.mode === 'fort' ? e.hp : t.mode === 'proche' ? -dd : t.mode === 'dernier' ? left : -left;
         // an enemy the tower counters comes first: the wheel should help, not fight the player
-        const s = v + (e.el === t.def.contre ? 1e6 : 0);
+        const s = v + (e.el === t.def.contre || (t.s.sky && e.def.fly) ? 1e6 : 0);
         if (s > score) { score = s; best = e; }
       }
       return best;
     }
     fire(t, e) {
       t.ang = Math.atan2(e.y - t.y, e.x - t.x); t.kick = 1;
+      if (t.def.type === 'choc') { this.emit('fire', { x: t.x, y: t.y, tower: t.k, lvl: t.lvl, ang: t.ang }); this.blast(t.x, t.y, t.s.range, t.s.dmg, t); return; }
       const seen = [e]; this.shoot(t, e);
       for (let i = 1; i < (t.s.multi || 1); i++) { const o = this.target(t, seen) || e; seen.push(o); this.shoot(t, o, i); }
       this.emit('fire', { x: t.x, y: t.y, tower: t.k, lvl: t.lvl, ang: t.ang });
@@ -239,8 +322,8 @@
     }
     speedOf(e) {
       if (e.stun > 0) return 0;
-      const r = e.def.rage;
-      return e.def.speed * this.mod('speed', 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (r && e.hp < e.max * r.under ? r.x : 1) * (e.boost > 0 ? e.boostX : 1) * (e.def.bare && !(e.sh > 0) ? e.def.bare : 1);
+      const r = e.def.rage, u = e.under > 0 ? e.def.burrow.x : 1;
+      return e.def.speed * this.mod('speed', 1) * (e.slowT > 0 ? 1 - e.slow : 1) * (r && e.hp < e.max * r.under ? r.x : 1) * (e.boost > 0 ? e.boostX : 1) * (e.def.bare && !(e.sh > 0) ? e.def.bare : 1) * u;
     }
     /** Counts down to an enemy's power and uses it. */
     power(e, dt) {
@@ -256,10 +339,10 @@
     }
     /** A shot's hit: damage, then the tower's side effects. */
     impact(e, dmg, t) {
-      if (e.dead) return;
+      if (e.dead || e.under > 0 || e.down > 0) return;
       const s = t.s;
       if (s.crit && this.rng() < s.crit) { dmg *= s.critX; this.emit('crit', { x: e.x, y: e.y - e.r }); }
-      if (s.heavy && e.r > 25) dmg *= s.heavy;
+      if (s.heavy && e.r > 25) dmg *= s.heavy; if (s.sky && e.def.fly) dmg *= s.sky;
       if (s.slow && !(e.sh > 0)) { const w = s.slow * (e.def.boss ? 0.4 : 1); e.slow = Math.max(e.slowT > 0 ? e.slow : 0, w); e.slowT = s.slowT; }
       if (s.stun && e.stunCd <= 0) { e.stun = s.stun * (e.def.boss ? 0.25 : e.r > 25 ? 0.5 : 1); e.stunCd = 2.5; }
       if (s.push && e.pushCd <= 0 && !(e.sh > 0)) { e.d = Math.max(0, e.d - s.push * (e.def.boss ? 0.15 : e.r > 25 ? 0.4 : 1)); e.pushCd = 3; this.place(e); }
@@ -268,7 +351,7 @@
     }
     /** Leaves the tower's family on the enemy; a second family sets off their reaction. */
     mark(e, dmg, t) {
-      const f = TD.FAMILY[t.def.contre];
+      const f = TD.FAMILY[t.def.contre]; if (!f) return; // guardians have no family
       if (!(e.markT > 0) || e.mark === f) { e.mark = f; e.markT = 4; e.markDmg = dmg; return; }
       if (e.reactCd > 0) return;
       const id = [e.mark, f].sort().join('+'), R = TD.REACTIONS[id], sum = (dmg + e.markDmg) * cfg('reactDmg') * (t.def.contre === e.el ? 1 : cfg('reactWeak')) * this.mod('react', 1) * (1 + this.tal('alchimie')), big = e.def.boss ? 0.2 : e.r > 25 ? 0.6 : 1;
@@ -291,9 +374,9 @@
     }
     /** raw: the wheel does not apply (reactions). */
     damage(e, dmg, t, quiet, raw) {
-      if (e.dead) return;
-      const strong = !t || t.def.contre === e.el, tally = t || { dealt: 0 };
-      if (t && !raw) dmg *= (strong ? cfg('strongMult') : cfg('weakMult')) * (e.def.armor && t.def.type === 'rapide' ? 1 - cfg('armor') : 1);
+      if (e.dead || e.under > 0 || e.down > 0) return; // under the ground or lying down: out of reach
+      const strong = !t || t.def.hero || t.def.contre === e.el, tally = t || { dealt: 0 };
+      if (t && !raw) dmg *= (t.def.hero ? 1 : strong ? cfg('strongMult') : cfg('weakMult')) * (e.def.armor && t.def.type === 'rapide' ? 1 - cfg('armor') : 1);
       if (e.sh > 0) { const a = Math.min(e.sh, dmg); e.sh -= a; dmg -= a; tally.dealt += a; e.hit = quiet ? e.hit : 0.8; if (e.sh <= 0) this.unshell(e); if (dmg <= 0) return; }
       const real = Math.min(dmg, e.hp);
       e.hp -= dmg; tally.dealt += real;
@@ -303,15 +386,20 @@
     /** A shield or a shell gives way; a shelled enemy shows its other element. */
     unshell(e) { this.emit('break', { x: e.x, y: e.y - e.r }); if (e.def.shell && e.el !== e.def.el) { e.el = e.def.el; e.burnT = 0; this.emit('bare', { x: e.x, y: e.y - e.r, el: e.el }); } }
     kill(e, t) {
+      if (e.mate) { // a pair falls together, or the first gets up again
+        const m = this.enemies.find(o => o.id === e.mate && !o.dead); e.burnT = 0;
+        if (m && !(m.down > 0)) { e.down = e.def.twin.for; e.hp = 1; this.emit('down', { x: e.x, y: e.y }); return; }
+        e.mate = 0; if (m) { m.mate = 0; m.down = 0; this.emit('pair', { x: (m.x + e.x) / 2, y: (m.y + e.y) / 2 }); this.kill(m, t); }
+      }
       if (e.def.rebirth && !e.reborn) { e.reborn = true; e.hp = e.max * e.def.rebirth; e.stun = 1.6; e.stunCd = 4; e.burnT = 0; this.emit('rebirth', { x: e.x, y: e.y }); return; }
-      e.dead = true; this.kills++; if (e.gold) this.golds++; if (t) t.kills++;
-      const gain = Math.max(1, Math.round(e.def.reward * cfg('rewardMult') * (1 + this.tal('butin')) * (e.gold ? TD.GOLD.reward : 1)));
+      e.dead = true; this.kills++; if (this.evK === 'eruption' && !(this.ev.left > 0)) { this.ev.heat += e.r > 25 ? 3 : 1; if (this.ev.heat >= this.evD.need) { this.ev.left = this.evD.hold; this.emit('evt', { what: 'plein', x: this.evAt[0][0], y: this.evAt[0][1] }); } } if (e.gold) this.golds++; if (t) t.kills++;
+      const gain = Math.max(1, Math.round(e.def.reward * cfg('rewardMult') * (1 + this.tal('butin')) * (e.gold ? TD.GOLD.reward : 1) * (this.rush > 0 ? 2 : 1))); if (t && t.def.hero) this.learn(e.def.boss ? 12 : e.r > 25 ? 3 : 1);
       this.money += gain;
       if (e.def.split) for (let i = 0; i < e.def.split.n; i++) this.spawn(e.def.split.k, e.road, Math.max(0, e.d - i * 26), e.wave);
-      this.emit('kill', { x: e.x, y: e.y, id: e.id, gain, el: e.el, r: e.r, gold: e.gold });
+      this.emit('kill', { x: e.x, y: e.y, id: e.id, foe: e.k, boss: e.def.boss, gain, el: e.el, r: e.r, gold: e.gold });
     }
     blast(x, y, r, dmg, t) {
-      for (const e of [...this.enemies]) if (!e.dead && !(e.def.fly && t.def.type === 'zone') && Math.hypot(e.x - x, e.y - y) < r + e.r * 0.5) this.impact(e, dmg, t);
+      for (const e of [...this.enemies]) if (!e.dead && !(e.def.fly && t.def.type !== 'rapide') && Math.hypot(e.x - x, e.y - y) < r + e.r * 0.5) this.impact(e, dmg, t);
       this.emit('blast', { x, y, r, el: t.def.contre, tower: t.k });
     }
 
@@ -322,11 +410,11 @@
       while (this.queue.length && this.queue[0].at <= this.t) { const q = this.queue.shift(); this.spawn(q.k, q.road, 0, this.wave, q.gold); }
       for (const e of this.enemies) if (!e.dead) this.moveEnemy(e, dt);
       for (const t of this.towers) {
-        if (t.stun > 0) { t.stun -= dt; continue; }
-        t.cd -= dt * (this.haste > 0 ? TD.SPELLS.surcharge.x : 1); t.kick = Math.max(0, t.kick - dt * 6);
+        if (t.stun > 0) { t.stun -= dt; if (t.stun <= 0) t.ice = 0; continue; }
+        if (t.over > 0) t.over -= dt; t.cd -= dt * (this.haste > 0 ? TD.SPELLS.surcharge.x : 1) * (t.over > 0 ? this.evD.x : 1); t.kick = Math.max(0, t.kick - dt * 6);
         if (t.cd <= 0) { const e = this.target(t); if (e) { this.fire(t, e); t.cd = 1 / t.s.rate; } else t.cd = 0.05; }
       }
-      this.stepSpells(dt); this.moveShots(dt); this.movePools(dt);
+      this.stepSpells(dt); this.stepEvent(dt); this.moveShots(dt); this.movePools(dt);
       this.enemies = this.enemies.filter(e => !e.dead);
       if (this.lives <= 0) { this.lives = 0; this.over = 'lose'; this.active = false; this.emit('lose', {}); return; }
       if (this.active && !this.queue.length && !this.enemies.length) this.endWave();
@@ -335,10 +423,15 @@
     endWave() {
       this.active = false;
       const bonus = this.bonus();
-      this.money += bonus; this.emit('clear', { n: this.wave, bonus }); this.saved = this.snapshot();
+      this.money += bonus; this.emit('clear', { n: this.wave, bonus }); this.heroWave(); this.waveEvent(); this.saved = this.snapshot();
       if (this.wave >= this.total) { this.over = 'win'; this.emit('win', {}); }
     }
     moveEnemy(e, dt) {
+      if (e.down > 0) { if (!this.enemies.some(o => o.id === e.mate && !o.dead)) { e.down = 0; e.mate = 0; this.kill(e, null); return; } if ((e.down -= dt) <= 0) { e.down = 0; e.hp = e.max * e.def.twin.part; this.emit('up', { x: e.x, y: e.y }); } return; }
+      if (e.def.burrow && !(e.stun > 0) && (e.dig -= dt) <= 0) {
+        const p = e.def.burrow; if (e.under > 0) { e.under = 0; e.dig = p.every; this.emit('dig', { x: e.x, y: e.y, id: e.id, out: true }); }
+        else if (e.d > 60 && this.way(e).len - e.d > 240) { e.under = 1; e.dig = p.for; e.burnT = 0; this.emit('dig', { x: e.x, y: e.y, id: e.id }); } else e.dig = 0.4;
+      }
       e.hit = Math.max(0, e.hit - dt * 8);
       e.slowT -= dt; e.stun -= dt; e.stunCd -= dt; e.pushCd -= dt; e.markT -= dt; e.reactCd -= dt;
       if (e.burnT > 0) { e.burnT -= dt; this.damage(e, e.burn * dt, e.burnBy, true, e.burnRaw); if (e.dead) return; }
@@ -346,10 +439,14 @@
       if (e.def.reshield && e.sh <= 0) { e.re = (e.re ?? e.def.reshield) - dt; if (e.re <= 0) { e.re = e.def.reshield; e.sh = e.shMax * 0.6; } }
       if (e.def.phases) { const n = e.def.phases, el = n[Math.min(n.length - 1, Math.floor((1 - e.hp / e.max) * n.length))]; if (el !== e.el) { e.el = el; this.emit('phase', { x: e.x, y: e.y - 20, el }); } }
       e.d += this.speedOf(e) * dt; this.place(e);
+      if (e.d >= this.way(e).len && e.def.steal) { e.dead = true; const n = Math.min(this.money, Math.round(e.def.steal * (1 + this.wave * 0.05))); this.money -= n; this.emit('steal', { x: e.x, y: e.y, n }); return; }
       if (e.d >= this.way(e).len) { e.dead = true; this.lives -= e.def.lives; this.leaks[e.el] = (this.leaks[e.el] || 0) + e.def.lives; this.emit('leak', { x: e.x, y: e.y, n: e.def.lives }); }
     }
-    near(x, y, r, seen) { let b = null, m = r; for (const e of this.enemies) if (!e.dead && !seen.includes(e)) { const q = Math.hypot(e.x - x, e.y - y); if (q < m) { m = q; b = e; } } return b; }
+    near(x, y, r, seen) { let b = null, m = r; for (const e of this.enemies) if (!e.dead && !(e.under > 0) && !(e.down > 0) && !seen.includes(e)) { const q = Math.hypot(e.x - x, e.y - y); if (q < m) { m = q; b = e; } } return b; }
+    /** The turtle whose bubble takes a rapid shot meant for this small enemy. */
+    coverOf(e) { return e.r > 25 || e.def.fly ? null : this.enemies.find(o => o !== e && !o.dead && o.def.cover && !(o.stun > 0) && Math.hypot(o.x - e.x, o.y - e.y) < o.def.cover.r) || null; }
     strike(s) { // a rapid shot arrives
+      const g = s.t.s.splash ? null : this.coverOf(s.e); if (g) { this.emit('cover', { x: s.e.x, y: s.e.y - s.e.r, x2: g.x, y2: g.y, r: g.def.cover.r }); s.e = g; s.tx = g.x; s.ty = g.y; }
       if (s.t.s.splash) this.blast(s.tx, s.ty, s.t.s.splash, s.dmg, s.t); else if (s.e.def.dodge && s.e.stun <= 0 && this.rng() < s.e.def.dodge) this.emit('dodge', { x: s.e.x, y: s.e.y - s.e.r }); else this.impact(s.e, s.dmg, s.t);
       if (s.left > 0) { const n = this.near(s.tx, s.ty, 130, s.seen); if (n) this.shots.push({ t: s.t, e: n, k: s.k, x: s.x, y: s.y, tx: n.x, ty: n.y, dmg: s.dmg * 0.8, left: s.left - 1, seen: [...s.seen, n] }); }
     }

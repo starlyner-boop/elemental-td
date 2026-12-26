@@ -12,11 +12,36 @@
   /** Height of a tower's platform at a level. */
   TD.deck = lvl => TOP[lvl || 1];
   function base(g, k, lvl, spec) {
-    const def = TD.TOWERS[k], [c, d, l] = FAM[def.contre], sq = def.type === 'zone', n = sq ? 'k-tower-square-' : 'k-tower-round-', p = dye(c), up = spec != null;
+    const def = TD.TOWERS[k], [c, d, l] = FAM[def.contre], sq = def.type === 'zone', n = sq ? 'k-tower-square-' : 'k-tower-round-', look = TD.LOOKS[TD.look] || TD.LOOKS.pierre, trim = look.trim || gold, p = dye(c, look.stone), up = spec != null;
     piece(g, n + 'bottom-' + (sq ? 'a' : 'c'), 0, 0.27, W * (sq ? 0.96 : 1.06), p); if (lvl > 1) piece(g, n + 'middle-' + (sq ? 'a' : 'a'), 0.25, 0.18, W * 0.94, p); if (lvl > 2) piece(g, n + 'top-' + (sq ? 'b' : 'c'), 0.41, 0.2, W * (sq ? 0.98 : 1.04), p);
     const ring = (y, r, col, w = 0.022, e = 0) => sq ? [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => g.box({ c: col, p: [a * r, y, b * r], g: 0.8, e }, a ? w * 1.6 : r * 2 + w, w * 1.6, b ? w * 1.6 : r * 2 + w)) : g.torus({ c: col, p: [0, y, 0], g: 0.8, e }, r, w, 20, 6);
-    if (lvl > 1) ring(0.25, sq ? 0.25 : 0.275, lvl > 2 ? gold : d); if (up) { ring(0.42, sq ? 0.25 : 0.275, gold); for (let i = 0; i < 4; i++) { const a = i * H + PI / 4, r = sq ? 0.34 : 0.29; g.gem({ c: [TD.ELEMENTS[def.contre].c, '#ffffff'], e: 0.6, p: [Math.cos(a) * r, 0, Math.sin(a) * r] }, 0.05, 0.24, 6); } }
+    if (lvl > 1) ring(0.25, sq ? 0.25 : 0.275, lvl > 2 ? trim : d); if (up) { ring(0.42, sq ? 0.25 : 0.275, trim); for (let i = 0; i < 4; i++) { const a = i * H + PI / 4, r = sq ? 0.34 : 0.29; g.gem({ c: [TD.ELEMENTS[def.contre].c, '#ffffff'], e: 0.6, p: [Math.cos(a) * r, 0, Math.sin(a) * r] }, 0.05, 0.24, 6); } }
+    if (DRESS[TD.look]) DRESS[TD.look](g, TOP[lvl], sq, trim);
   }
+  // What a look adds around the stonework. y: the height of the platform. Everything stays low or thin: the engine must read first.
+  const STAR = [...Array(10)].map((_, i) => { const a = i * PI / 5 + H, r = i % 2 ? 0.42 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }), round = (n, r, fn, o = 0) => { for (let i = 0; i < n; i++) { const a = o + i / n * PI * 2; fn(Math.cos(a) * r, Math.sin(a) * r, a, i); } };
+  const DRESS = {
+    jardin: (g, y, sq) => {
+      const R = sq ? 0.33 : 0.3; round(9, R, (x, z, a, i) => { g.ball({ c: i % 2 ? '#4c9c34' : '#74c044', p: [x, 0.045, z] }, 0.075, 0.06, 0.075, 7); if (i % 3 < 2) g.ball({ c: ['#ff8ab8', '#fff4c8', '#ffd23c'][i % 3 + (i > 5 ? 1 : 0)], e: 0.2, p: [x * 1.12, 0.105, z * 1.12] }, 0.036, 0.026, 0.036, 6); });
+      for (const a of [0.5, 2.5, 4.4]) for (let i = 0; i < 5; i++) { const h = 0.09 + i * (y - 0.06) / 5, b = a + Math.sin(i * 1.7) * 0.24, r = sq ? 0.27 : 0.285; g.ball({ c: i % 2 ? '#3f8c30' : '#68b83e', p: [Math.cos(b) * r, h, Math.sin(b) * r] }, 0.04, 0.038, 0.04, 6); }
+    },
+    fete: (g, y, sq) => {
+      const R = sq ? 0.29 : 0.285, C = ['#ffe14c', '#5cd0ff', '#ff6ca4', '#8ce86c']; round(sq ? 8 : 10, R, (x, z, a, i) => g.ball({ c: C[i % 4], e: 0.75, p: [x, y - 0.045 - (i % 2) * 0.03, z], g: 0.6 }, 0.034, 0.04, 0.034, 7));
+      for (const [x, z, c] of [[-0.2, -0.26, 0], [0.2, -0.26, 1]]) { g.cyl({ c: '#ffffff', p: [x, 0, z] }, 0.016, 0.014, y + 0.36, 6).ball({ c: '#ffc83c', p: [x, y + 0.37, z], g: 0.9 }, 0.026, 0.026, 0.026, 7); g.slab({ c: ['#ff6ca4', '#5cb8ff'][c], e: 0.15, p: [x, y + 0.3, z], r: [0, x < 0 ? PI : 0, 0], a: ['wind', 0.5] }, [[0, 0.055], [0.19, 0], [0, -0.055]], 0.012); }
+    },
+    nuit: (g, y) => {
+      const spin = { a: ['spin', 0, 0, 0.55], v: [0, y, 0] }; round(5, 0.36, (x, z, a, i) => g.slab(Object.assign({ c: i ? '#ffe96a' : '#ffffff', e: 0.9, p: [x, y * 0.55 + Math.sin(i * 2.4) * 0.06, z], r: [-1.25, 0, 0], s: i ? 0.056 : 0.074 }, spin), STAR, 0.4));
+      round(8, 0.29, (x, z, a, i) => { if (i % 2) g.ball({ c: '#ffffff', e: 0.8, p: [x, 0.1 + (i % 3) * 0.07, z] }, 0.014, 0.014, 0.014, 5); });
+    },
+    volcan: (g, y, sq) => {
+      round(7, sq ? 0.33 : 0.31, (x, z, a, i) => { g.rock({ c: ['#33262e', '#6c5460'], p: [x, 0.03, z] }, 0.07 + (i % 2) * 0.02, 0.06, 0.07, i, 6); if (i % 2) g.gem({ c: ['#ff5a1c', '#ffe07a'], e: 0.9, p: [x * 0.96, 0.03, z * 0.96], r: [z * 0.8, 0, -x * 0.8] }, 0.034, 0.15, 5); });
+      round(5, sq ? 0.268 : 0.282, (x, z, a, i) => g.box({ c: '#ff8a2c', e: 1, p: [x, 0.13 + (i % 2) * 0.05, z], r: [0, -a, 0.3 * (i % 2 ? 1 : -1)] }, 0.014, 0.13, 0.022), 0.4);
+    },
+    royal: (g, y, sq) => {
+      const R = (y < 0.3 ? 0.215 : 0.245) + (sq ? 0.012 : 0); round(8, R, (x, z, a, i) => g.cyl({ c: ['#e8a01c', '#fff6b0'], p: [x, y - 0.05, z], g: 0.9 }, 0.036, 0.006, i % 2 ? 0.1 : 0.15, 6).ball({ c: i % 2 ? '#ffffff' : '#ff4c6c', e: 0.35, g: 1, p: [x * 1.06, y - 0.06, z * 1.06] }, 0.026, 0.026, 0.026, 7));
+      g.torus({ c: '#d8344c', p: [0, 0.035, 0] }, sq ? 0.34 : 0.32, 0.03, 20, 6);
+    },
+  };
   const AIM = (y, kick = 0.08, tilt = 1) => ({ a: ['aim', kick, 0, tilt], v: [0, y, 0] });
   const B = (c, x, y, z, rx, ry = rx, rz = rx, o = {}) => Object.assign({ b: 1, c: rgb(c), p: [x, y, z], q: [rx, ry, rz], k: 0.04, R: Math.max(rx, ry, rz) }, o), L = (c, x, y, z, X, Y, Z, ra, rb = ra, o = {}) => Object.assign({ c: rgb(c), p: [x, y, z], e: [X - x, Y - y, Z - z], ra, rb, k: 0.04 }, o);
   // Each engine stands at height y, faces +x; q moves it with the aim, z is its size

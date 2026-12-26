@@ -114,11 +114,34 @@
     arbalete: t => { click(t, 0.22, 2600); body(t, 330, 205, 0.11, 0.2, 'triangle'); body(t, 988, 660, 0.06, 0.05, 'triangle'); },
     bobine: t => { for (let i = 0; i < 4; i++) air(t + i * 0.022, 0.03, 0.28 - i * 0.05, 5200 - i * 700, 2400, 1.4); body(t, 1300, 160, 0.13, 0.08, 'sawtooth'); },
   };
+  Object.assign(SHOT, {
+    rocco: t => { air(t, 0.12, 0.16, 500, 1300, 1.4); },
+    mira: t => { click(t, 0.2, 3000); body(t, 760, 380, 0.08, 0.14, 'triangle'); air(t, 0.12, 0.16, 2400, 5200, 2); },
+    ulule: t => { air(t, 0.3, 0.24, 600, 2400, 2.4, 'bandpass', 0.4); body(t, 620, 930, 0.16, 0.07, 'triangle'); },
+    pepin: t => { body(t, 420, 760, 0.1, 0.16, 'triangle'); air(t, 0.14, 0.14, 900, 2200, 1.8); },
+  });
+  const POWER = { // a guardian's power
+    rocco: t => { click(t, 0.6, 700); body(t, 110, 24, 1, 1); body(t + 0.12, 80, 26, 0.7, 0.6); air(t, 1, 0.7, 1500, 80, 0.5, 'lowpass', 1); },
+    mira: t => { for (let i = 0; i < 7; i++) { air(t + i * 0.045, 0.14, 0.2, 2200, 5600, 2); body(t + i * 0.045, 700 + i * 70, 360, 0.07, 0.12, 'triangle'); } },
+    ulule: t => { air(t, 1.3, 0.75, 300, 2600, 0.9, 'bandpass', 1); air(t + 0.3, 1, 0.4, 900, 4200, 1.4, 'bandpass', 0.8); },
+    pepin: t => { for (let i = 0; i < 10; i++) body(t + i * 0.055, 1568 + (i * 5 % 4) * 220, 1500 + (i * 5 % 4) * 220, 0.12, 0.09, 'triangle'); },
+  };
+  const ding = (fs, v = 0.12, gap = 0.06, d = 0.16, type = 'triangle') => seq(fs, d, type, v, gap);
+  const WORLD = { // what each world does of its own
+    papillon: t => { for (let i = 0; i < 5; i++) body(t + i * 0.07, 1760 + (i * 3 % 5) * 180, 2100 + (i * 3 % 5) * 180, 0.09, 0.05, 'triangle'); },
+    attrape: () => ding([1047, 1319, 1568, 2093]), cueille: t => { body(t, 260, 720, 0.1, 0.24, 'triangle'); ding([988, 1319], 0.1); }, mur: () => ding([784, 988], 0.08), pourri: t => { body(t, 200, 80, 0.3, 0.2); air(t, 0.3, 0.12, 700, 200, 0.8, 'lowpass'); },
+    pret: t => { body(t, 90, 50, 0.3, 0.45); click(t, 0.3, 900); }, roule: t => { body(t, 70, 38, 1.4, 0.7); for (let i = 0; i < 9; i++) air(t + i * 0.13, 0.12, 0.3 - i * 0.015, 420, 130, 0.7, 'lowpass', 0.4); }, choc: t => { click(t, 0.45, 900); body(t, 160, 45, 0.2, 0.6); }, casse: t => { click(t, 0.5, 1100); body(t, 120, 30, 0.5, 0.8); for (let i = 0; i < 6; i++) air(t + 0.04 + i * 0.06, 0.05, 0.18, 1300 - i * 120, 500, 3); },
+    gel: t => { air(t, 0.7, 0.3, 5200, 1800, 1.2, 'bandpass', 0.7); for (let i = 0; i < 4; i++) body(t + i * 0.06, 2600 - i * 300, 2500 - i * 300, 0.16, 0.06, 'triangle'); }, fele: t => { click(t, 0.5, 4200); body(t, 1900, 900, 0.07, 0.14, 'triangle'); air(t, 0.1, 0.24, 6200, 3000, 1.4); }, libre: t => { click(t, 0.5, 3600); for (let i = 0; i < 8; i++) body(t + i * 0.022, 2200 + (i * 5 % 7) * 260, 1500 + (i * 5 % 7) * 200, 0.12, 0.07, 'triangle'); air(t, 0.3, 0.3, 7000, 2500, 0.9, 'bandpass', 0.6); },
+    vise: t => { voice(fxg, 880, t, 0.09, 0.25, 0.08); voice(fxg, 880, t + 0.14, 0.09, 0.25, 0.08); }, charge: t => { click(t, 0.8, 5200); air(t, 0.5, 0.7, 6800, 300, 0.6, 'bandpass', 1); body(t, 900, 45, 0.4, 0.5, 'sawtooth'); body(t + 0.03, 110, 32, 0.9, 0.7); },
+    plein: t => { body(t, 60, 110, 0.7, 0.6); air(t, 0.8, 0.3, 200, 900, 0.7, 'lowpass', 0.6); voice(fxg, 330, t + 0.1, 0.18, 0.25, 0.1); voice(fxg, 330, t + 0.36, 0.18, 0.25, 0.1); }, eruption: t => { click(t, 0.7, 700); body(t, 140, 26, 1.3, 1); air(t, 1.4, 0.8, 2600, 120, 0.5, 'lowpass', 1); }, crache: t => { click(t, 0.4, 900); air(t, 0.3, 0.4, 1800, 300, 0.8, 'lowpass', 0.4); },
+  };
   const BLAST = {
     mortier: t => { click(t, 0.4, 1500); body(t, 150, 34, 0.42, 0.75); air(t, 0.5, 0.55, 1900, 140, 0.5, 'lowpass', 0.8); },
     catapulte: t => { body(t, 120, 38, 0.32, 0.72); click(t, 0.4, 1000); for (const [d, f] of [[0.05, 900], [0.11, 1300], [0.17, 760]]) air(t + d, 0.05, 0.16, f, f * 0.6, 3); air(t, 0.3, 0.3, 700, 150, 0.6, 'lowpass', 0.6); },
     geyser: t => { air(t, 0.42, 0.42, 3000, 500, 0.7, 'bandpass', 0.6); body(t, 210, 70, 0.22, 0.36); for (let i = 0; i < 3; i++) body(t + 0.09 + i * 0.05, 700 + i * 260, 1100 + i * 300, 0.05, 0.05); },
     bobine: t => { air(t, 0.16, 0.36, 6000, 1200, 0.8, 'bandpass', 0.6); body(t, 210, 52, 0.2, 0.36); },
+    rocco: t => { body(t, 105, 34, 0.26, 0.55); click(t, 0.24, 800); air(t, 0.2, 0.2, 600, 140, 0.6, 'lowpass', 0.4); },
+    pepin: t => { for (let i = 0; i < 3; i++) body(t + i * 0.03, 2100 - i * 300, 1700 - i * 300, 0.06, 0.07, 'triangle'); air(t, 0.26, 0.28, 3400, 500, 0.8, 'bandpass', 0.4); body(t, 240, 90, 0.16, 0.25); },
     cracheur: t => { body(t, 130, 45, 0.24, 0.42); air(t, 0.3, 0.32, 1200, 220, 0.6, 'lowpass', 0.5); },
   };
   const DIE = { // a cartoon pop, then the element's own colour
@@ -127,7 +150,7 @@
   };
   A.on = ev => {
     if (!ac || A.muted || !A.sfx) return; const t = ac.currentTime; tune = 0.93 + Math.random() * 0.14; pan = null;
-    if (ev.x != null && ac.createStereoPanner && /^(fire|blast|kill|hit|break|boom|build|shock)$/.test(ev.k)) { pan = ac.createStereoPanner(); pan.connect(fxg); pan.pan.value = Math.max(-0.6, Math.min(0.6, (ev.x / (A.span || 1280) - 0.5) * 1.3)); }
+    if (ev.x != null && ac.createStereoPanner && /^(fire|blast|kill|hit|break|boom|build|shock|hero|evt|dig|cover|steal|down|up)$/.test(ev.k)) { pan = ac.createStereoPanner(); pan.connect(fxg); pan.pan.value = Math.max(-0.6, Math.min(0.6, (ev.x / (A.span || 1280) - 0.5) * 1.3)); }
     switch (ev.k) {
       case 'tap': if (once('tap', 0.04)) { click(t, 0.13, 2300); body(t, 420, 640, 0.05, 0.12, 'triangle'); } break;
       case 'no': seq([220, 175], 0.09, 0.25, 0.08, 0.08); break;
@@ -144,8 +167,19 @@
       case 'break': noise(out(), t, 0.18, 0.2, 5000); seq([1800, 1400, 1000], 0.05, 'triangle', 0.06, 0.03); break;
       case 'shock': voice(fxg, 1200, t, 0.25, 0.125, 0.09, -1000); break;
       case 'react': if (once('react', 0.12)) { voice(fxg, 520, t, 0.16, 0.5, 0.09, 700); noise(out(), t, 0.16, 0.12, 3200); } break;
+      case 'hero': POWER[ev.hero](t); seq([523, 784, 1047], 0.16, 'triangle', 0.12, 0.05); break;
+      case 'feat': seq([784, 988, 1175, 1568, 2093], 0.12, 0.25, 0.085, 0.06); break;
+      case 'heroUp': seq([523, 659, 784, 1047, 1319], 0.14, 0.25, 0.1, 0.06); break;
+      case 'coins': seq([1175, 1568], 0.09, 'triangle', 0.1, 0.06); break;
+      case 'evt': if (WORLD[ev.what] && once('e' + ev.what, 0.08)) WORLD[ev.what](t); break;
       case 'boom': click(t, 0.5, 900); body(t, 130, 28, 0.8, 0.9); air(t, 0.9, 0.7, 2600, 90, 0.5, 'lowpass', 1); break;
       case 'spell': seq([440, 660, 880], 0.16, 'triangle', 0.18, 0.05); break;
+      case 'dig': if (once('dig', 0.12)) { body(t, ev.out ? 90 : 160, ev.out ? 210 : 60, 0.2, 0.3); for (let i = 0; i < 3; i++) air(t + i * 0.05, 0.06, 0.2, 700, 260, 1.4, 'lowpass'); } break;
+      case 'cover': if (once('cover', 0.14)) { body(t, 1480, 1320, 0.12, 0.08, 'triangle'); body(t, 2220, 2000, 0.09, 0.04, 'triangle'); } break;
+      case 'steal': seq([988, 784, 659, 523], 0.09, 0.25, 0.12, 0.07); air(t, 0.3, 0.25, 900, 3000, 1.4); break;
+      case 'down': if (once('down', 0.1)) body(t, 420, 140, 0.25, 0.2, 'triangle'); break;
+      case 'up': if (once('up', 0.1)) seq([392, 587], 0.09, 0.25, 0.08, 0.06); break;
+      case 'pair': seq([659, 988, 1319], 0.1, 0.25, 0.1, 0.05); break;
       case 'rebirth': case 'phase': seq([262, 392, 523, 784], 0.2, 0.125, 0.12, 0.06); break;
       case 'boss': seq([110, 104, 110, 87], 0.28, 0.25, 0.2, 0.24); break;
       case 'win': seq([523, 523, 523, 698, 880, 784, 880, 1047], 0.22, 0.25, 0.12, 0.14); break;
