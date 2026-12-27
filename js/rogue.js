@@ -246,6 +246,20 @@
       }
       return s;
     }
+    perks(t, add) {
+      const hero = !!t.def.hero, i = this.cellAt(t.x, t.y), pc = v => Math.round(v * 100), M = hero ? {} : this.modules[t.k] || {}, mates = this.mates(t).length;
+      for (const m in M) { const q = R.modules[m], n = M[m]; if (!n) continue; add('module', m, q.nom, m === 'prix' ? { up: q.x ** n } : q.x ? { [m]: q.x ** n } : {}, { n, say: m === 'multi' ? `+${n} ${n > 1 ? 'cibles' : 'cible'}` : m === 'crit' ? `+${pc(q.add * n)} % critiques` : undefined }); }
+      for (const k of this.relics) {
+        const q = R.relics[k], f = {}, up = (x, v) => { f[x] = (f[x] || 1) * v; }; let say;
+        if (!q.type || (q.type === t.def.type && !hero)) for (const x of ['dmg', 'rate', 'range', 'splash']) if (typeof q[x] === 'number') up(x, q[x]);
+        if (q.react && !hero) up('react', q.react); if (q.up && this.upgradeCost(t) != null) up('up', q.up);
+        if (q.near) up('dmg', 1 + q.near * mates); if (q.alone && !mates) up('dmg', q.alone); if (q.line && this.inLine(i)) up('dmg', q.line); if (q.grow) up('dmg', 1 + Math.min(q.grow[1], t.kills * q.grow[0])); if (q.wire) up('rate', 1 + q.wire * this.cells.length);
+        if (q.bend && this.cells.filter(c => this.gap(c, i) === 1).length >= q.bend[0]) up('dmg', q.bend[1]); if (q.gate && this.gap(this.cells[0], i) <= q.gate[0]) up('dmg', q.gate[1]); if (q.heart && this.gap(this.cells[this.cells.length - 1], i) <= q.heart[0]) up('rate', q.heart[1]);
+        if (q.burst) say = 'cible vaincue explose'; if (q.end) say = `achève sous ${pc(q.end)} %`; if (q.freeze) say = `fige 1 tir sur ${Math.round(1 / q.freeze[0])}`; if (q.twice) say = `double 1 tir sur ${Math.round(1 / q.twice)}`;
+        if (!hero && q.weak) say = `+${pc(this.wheel(false) / cfg('evoWeak') - 1)} % hors élément`; if (!hero && q.omni) say = `aussi contre ${TD.ELEMENTS[ELS()[(ELS().indexOf(t.def.contre) + 1) % 4]].nom}`;
+        add('relic', k, q.nom, f, say ? { say } : undefined);
+      }
+    }
     /** Three towers in a row, this one among them. */
     inLine(i) { const c = this.G.cols, x = i % c, on = new Set(this.towers.map(t => this.cellAt(t.x, t.y))), h = d => { const X = x + d; return X >= 0 && X < c && on.has(i + d); }, v = d => on.has(i + d * c); return [h, v].some(f => (f(-1) && f(1)) || (f(1) && f(2)) || (f(-1) && f(-2))); }
     fire(t, e) { super.fire(t, e); const q = this.rule('twice'); if (q && !t.again && this.rng() < q) { t.again = true; super.fire(t, e.dead ? this.target(t) || e : e); t.again = false; } }

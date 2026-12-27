@@ -321,10 +321,28 @@
         dmg: d.dmg * cfg('upDmg') ** n * (p.xdmg || 1) * (b.dmg || 1) * (t.top ? cfg('topDmg') : 1), rate: d.rate * cfg('upRate') ** n * (p.xrate || 1) * (b.rate || 1),
         range: d.range * cfg('upRange') ** n * (p.xrange || 1) * (b.range || 1) * (t.top ? cfg('topRange') : 1), splash: p.splash || (d.splash || 0) * (p.xsplash || 1),
       });
-      for (const o of this.towers) if (o !== t && o.spec != null && TD.SPECS[o.k][o.spec].guard && Math.hypot(o.x - t.x, o.y - t.y) < TD.SPECS[o.k][o.spec].guard) { if (!s.guarded) s.rate *= 1.15; s.guarded = true; }
+      for (const o of this.towers) if (o !== t && o.spec != null && TD.SPECS[o.k][o.spec].guard && Math.hypot(o.x - t.x, o.y - t.y) < TD.SPECS[o.k][o.spec].guard) { if (!s.guarded) s.rate *= TD.GUARD; s.guarded = true; }
       const h = this.hero; if (h && h !== t && h.def.aura && Math.hypot(h.x - t.x, h.y - t.y) < h.def.aura) { s.rate *= h.def.auraX; s.aura = true; }
       for (const f of ['dmg', 'rate', 'range', 'splash']) if (s[f]) s[f] *= this.gif(f, t);
       return s;
+    }
+    /** All that strengthens a tower besides its own level and evolution: [{ kind, id, nom, n, f, say, left }].
+        f: factors; dmg, rate, range and splash multiply into t.s, react and up act elsewhere. say: effects without a factor. left: seconds to go, for what does not last (not counted in t.s). */
+    buffs(t) {
+      const L = [], b = TD.PADS[this.padAt(t.x, t.y)], h = this.hero, near = (o, r) => Math.hypot(o.x - t.x, o.y - t.y) < r;
+      const add = (kind, id, nom, from, o) => { const f = {}; for (const q of ['dmg', 'rate', 'range', 'splash', 'react', 'up']) if (typeof from[q] === 'number' && from[q] !== 1 && (q !== 'splash' || t.s.splash)) f[q] = from[q]; if (Object.keys(f).length || (o && o.say)) L.push(Object.assign({ kind, id, nom, f }, o)); };
+      if (b) add('pad', this.padAt(t.x, t.y), b.nom, b);
+      const g = this.towers.find(o => o !== t && o.spec != null && TD.SPECS[o.k][o.spec].guard && near(o, TD.SPECS[o.k][o.spec].guard)); if (g) add('guard', g.k + g.spec, TD.SPECS[g.k][g.spec].nom, { rate: TD.GUARD }, { say: 'protégée' });
+      if (h && h !== t && h.def.aura && near(h, h.def.aura)) add('aura', h.k, h.def.nom, { rate: h.def.auraX });
+      this.perks(t, add);
+      if (this.haste > 0) add('spell', 'surcharge', TD.SPELLS.surcharge.nom, { rate: TD.SPELLS.surcharge.x }, { left: this.haste }); if (t.over > 0) add('event', this.evK, 'Surtension', { rate: this.evD.x }, { left: t.over });
+      return L;
+    }
+    /** The part of the buffs that comes from the game itself: gifts, talents, the rules of the day. react: guardians set off no reaction; up: nothing left to pay. */
+    perks(t, add) {
+      const hero = !!t.def.hero, own = o => ({ dmg: o.dmg, rate: o.rate, range: o.range, splash: o.splash, react: hero ? 1 : o.react, up: this.upgradeCost(t) == null ? 1 : o.up });
+      for (const k of this.gifts) { const G = TD.GIFTS[k]; if ((!G.fam || G.fam === t.def.contre) && (!G.type || G.type === t.def.type) && !G.hero === !hero) add('gift', k, G.nom, own(G)); }
+      if (this.tal('alchimie')) add('talent', 'alchimie', TD.TALENTS.alchimie.nom, own({ react: 1 + this.tal('alchimie') })); for (const k of this.mods) add('day', k, TD.MODS[k].nom, own({ react: TD.MODS[k].react, up: TD.MODS[k].up }));
     }
     /** Price of the next step: level 2, level 3, a specialisation, then mastery; null when complete. */
     upgradeCost(t) { return t.top || t.def.hero ? null : Math.round(this.cost(t.k) * this.mod('up', 1) * this.gif('up') * cfg(t.spec != null ? 'upCostTop' : ['upCost2', 'upCost3', 'upCostSpec'][t.lvl - 1]) / 5) * 5; }

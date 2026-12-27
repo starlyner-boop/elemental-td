@@ -241,12 +241,34 @@ function tryBuild() {
 
 // ---- The selected tower's sheet
 const MODES = { premier: 'Premier', dernier: 'Dernier', fort: 'Plus fort', proche: 'Plus proche' };
+/** What a shot is worth and how many leave in a second, with the buffs that only last a while. */
+function force(t, L) { const d = `Dégâts ${Math.round(t.s.dmg)}`; return t.def.hero ? d : `${d} · ${(t.s.rate * L.reduce((v, b) => v * (b.left ? b.f.rate || 1 : 1), 1)).toFixed(1)}/s`; }
+const GAIN = { dmg: 'dégâts', rate: 'vitesse', range: 'portée', splash: 'zone', react: 'réactions', up: 'prix' }; let buffKey = '', buffT = 0;
+/** The picture of a buff's source. */
+function buffPic(b) {
+  if (b.kind === 'pad') { const i = el('i', { className: 'dot' }); i.style.setProperty('--c', TD.PADS[b.id].c); return i; }
+  return b.kind === 'gift' ? giftPics(b.id, 16)[0] : icon(b.kind === 'guard' ? TD.towerSprite(b.id.slice(0, -1), 0, 3, +b.id.slice(-1)) : b.kind === 'aura' ? face(b.id) : b.kind === 'relic' ? TD.relicIcon(b.id) : b.kind === 'event' ? TD.elementSprite(b.id) : ICONS[{ module: 'up', talent: 'fiole', day: 'day', spell: 'surcharge' }[b.kind]](), 16);
+}
+/** Every buff of the chosen tower, on the side of the board where it does not stand. Rewritten only when something changes. */
+function showBuffs() {
+  const t = scene === 'play' && ui.sel, box = $('buffs'), L = t ? sim.buffs(t) : null, ways = t && sim.grow ? sim.grow.map(o => sim.at(o.cell)) : [], key = t ? JSON.stringify([t.id, ways, innerWidth, innerHeight, Math.round(t.s.dmg), t.s.rate.toFixed(2), L.map(b => [b.id, b.n, b.f, b.say, Math.ceil(b.left || 0)])]) : ''; if (key === buffKey) return; buffKey = key; box.hidden = !t; if (!t) return;
+  if ($('i-force')) $('i-force').textContent = TD.tr(force(t, L));
+  const num = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', TD.lang === 'fr' ? ',' : '.'), all = f => L.reduce((v, b) => v * (b.f[f] || 1), 1), word = (s, c) => el('em', { textContent: s, className: c || '' });
+  const says = b => [...Object.keys(b.f).map(f => { const p = Math.round((b.f[f] - 1) * 100); return p ? word(`${p > 0 ? '+' : '−'}${Math.abs(p)} % ${TD.tr(GAIN[f])}`) : null; }), b.say ? word(b.say) : null, b.left ? word(Math.ceil(b.left) + ' s', 'left') : null].filter(Boolean);
+  const sum = ['dmg', 'rate', 'range', 'splash'].filter(f => L.filter(b => b.f[f]).length > 1).map(f => el('span', {}, TD.tr(GAIN[f]), ' ', el('b', { textContent: '×' + num(all(f)) })));
+  box.replaceChildren(el('h4', { textContent: L.length ? `Buffs actifs : ${L.length}` : 'Aucun buff actif' }), ...L.map(b => el('div', { className: b.left ? 'short' : '' }, buffPic(b), el('span', { textContent: b.nom }), b.n > 1 ? el('small', { textContent: '×' + b.n }) : null, el('span', { className: 'gain' }, ...says(b)))), ...(sum.length ? [el('p', {}, el('span', { textContent: 'Total' }), ...sum)] : []));
+  // The first size and corner that fit on the board and leave in sight the tower, and in Rogue Evolution the cells to choose from; failing that, small and seen through
+  const [x, y] = onMap(t.x, t.y), r = $('panel').getBoundingClientRect(), dock = r.left > 60, end = dock ? innerHeight : $('spells').getBoundingClientRect().top, side = x > (dock ? r.left : innerWidth) / 2 ? ['left', ''] : ['', 'left'], keep = [[x, y], ...ways.map(q => onMap(...q))]; let fit = null;
+  for (const c of ['', 'tight ', 'tight two '].flatMap(z => [...side, ...side.map(q => q + ' low')].map(q => z + q))) { box.className = c; const q = box.getBoundingClientRect(); if (q.bottom > end - 6 || q.top < 40) continue; if (keep.every(([a, b]) => a + 24 < q.left || a - 24 > q.right || b + 20 < q.top || b - 44 > q.bottom)) return; if (!fit || !/^tight/.test(fit)) fit = c; }
+  box.className = (fit == null ? 'tight two ' + side[0] : fit) + ' thin';
+}
 function showInfo() {
+  setTimeout(showBuffs);
   const t = ui.sel, box = $('info'); box.hidden = !t; $('shop').hidden = !!t; if (!t) return;
   const d = t.def;
   if (d.hero) {
     const top = t.lvl >= tune.heroMax, bar = el('span', { className: 'xp' }, el('i')); bar.firstChild.style.width = (top ? 100 : t.xp / sim.need(t) * 100) + '%'; const m = Object.keys(MODES);
-    box.replaceChildren(el('div', { className: 'meta' }, el('h3', {}, el('span', { textContent: d.nom }), el('button', { textContent: '✕', ariaLabel: 'Fermer', onclick: () => { ui.sel = null; showInfo(); } })), el('p', {}, el('b', { textContent: `Niveau ${t.lvl}` }), top ? ' (max)' : ''), bar, el('p', {}, `Dégâts ${Math.round(t.s.dmg)}`, el('span', { id: 'i-dealt' })), el('p', {}, el('b', { textContent: d.power.nom }), ' : ' + d.power.txt)),
+    box.replaceChildren(el('div', { className: 'meta' }, el('h3', {}, el('span', { textContent: d.nom }), el('button', { textContent: '✕', ariaLabel: 'Fermer', onclick: () => { ui.sel = null; showInfo(); } })), el('p', {}, el('b', { textContent: `Niveau ${t.lvl}` }), top ? ' (max)' : ''), bar, el('p', {}, el('span', { id: 'i-force', textContent: force(t, sim.buffs(t)) }), el('span', { id: 'i-dealt' })), el('p', {}, el('b', { textContent: d.power.nom }), ' : ' + d.power.txt)),
       el('div', { className: 'ups' }, el('div', { className: 'row' }, d.type === 'choc' ? null : el('button', { textContent: MODES[t.mode], title: 'Cible visée', onclick: () => { t.mode = m[(m.indexOf(t.mode) + 1) % 4]; tip('Vise : ' + MODES[t.mode]); showInfo(); } }), el('button', { textContent: 'Déplacer', onclick: () => { if (!sim.liftHero()) { tip('Attends la fin de la vague pour le déplacer', true); return; } choose(d === t.def ? t.k : null); } }))));
     hudKey = ''; return;
   }
@@ -254,7 +276,7 @@ function showInfo() {
   box.replaceChildren(
     el('div', { className: 'meta' },
       el('h3', {}, el('span', {}, icon(TD.elementSprite(d.contre), 18), ' ' + name), el('button', { textContent: '✕', ariaLabel: 'Fermer', onclick: () => { ui.sel = null; showInfo(); } })),
-      el('p', { textContent: `Dégâts ${Math.round(t.s.dmg)} · ${t.s.rate.toFixed(1)}/s` }), el('p', { className: 'role ' + (t.last && t.last.why || ''), textContent: lastWave(t) || ROLE[d.type] }), el('p', {}, el('b', { textContent: TD.FAMILIES[TD.FAMILY[d.contre]].nom }), t.spec == null ? ` · Niv. ${t.lvl}` : t.top ? ' · Maîtrisée' : '', el('span', { id: 'i-dealt' })), sim.rogue ? evoMods(t.k) : null),
+      el('p', { id: 'i-force', textContent: force(t, sim.buffs(t)) }), el('p', { className: 'role ' + (t.last && t.last.why || ''), textContent: lastWave(t) || ROLE[d.type] }), el('p', {}, el('b', { textContent: TD.FAMILIES[TD.FAMILY[d.contre]].nom }), t.spec == null ? ` · Niv. ${t.lvl}` : t.top ? ' · Maîtrisée' : '', el('span', { id: 'i-dealt' }))),
     el('div', { className: 'ups' }, ...upgradeButtons(t),
       el('div', { className: 'row' },
         el('button', { textContent: MODES[t.mode], title: 'Cible visée', onclick: () => { t.mode = m[(m.indexOf(t.mode) + 1) % 4]; tip('Vise : ' + MODES[t.mode]); showInfo(); } }),
@@ -520,6 +542,7 @@ function drawFrame(dt = STEP) {
   if (B) { $('boss').firstChild.textContent = B.def.nom; const b = $('boss').querySelector('b'); b.style.width = Math.max(0, B.hp / B.max * 100) + '%'; b.style.background = TD.ELEMENTS[B.el].c; }
   if (foeT > 0 && scene === 'play' && (foeT -= dt) <= 0) $('foe').classList.remove('on');
   if (ui.pad && (ui.pad.t -= dt) <= 0) ui.pad = null;
+  if ((buffT -= dt) <= 0) { buffT = 0.2; showBuffs(); }
   if (tipT > 0 && (tipT -= dt) <= 0) { $('tip').className = ''; if (tips.length) { const [s, n] = tips.shift(); tip(s, false, n); } }
 }
 if (store.tuto == null) store.tuto = Object.keys(store.best).length ? TUTO.length : 0; // players from before the tutorial skip it

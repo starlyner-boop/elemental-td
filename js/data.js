@@ -68,6 +68,7 @@
   // element. near: road in range, as a share of a road passing right by. twice: poor waves in a row before the game says so.
   TD.REPORT = { weak: 0.25, near: 0.55, twice: 2 };
   // How a place is rated while a tower is held over it: road in range against the other places of the map (shares of them it must beat).
+  TD.GUARD = 1.15; // rate of the towers a guard covers, once however many there are
   TD.VIEW = { good: 0.45, great: 0.8, step: 40 };
   TD.ROLES = { rapide: { all: 1.45, boss: 1.8 }, zone: { all: 0.95, boss: 0.5 } };
   // Two final forms per tower. x*: multipliers. slow: share of speed lost, with slowT seconds. push: units

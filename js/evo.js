@@ -23,8 +23,6 @@ function evoEvent(ev) {
   if (ev.k === 'grow') { buzz(24); ui.pad = null; } if (ev.k === 'again') buzz(200); if (ev.k === 'full') tip('Le circuit ne peut plus grandir : des pièces à la place', false, 3);
   if (ev.k === 'clear' && sim.grow && EVO.tip < 3) { EVO.tip++; setTimeout(() => { if (scene === 'play' && sim.grow) tip('Touche une case qui brille : le circuit y passera, et ce qu’elle porte est à toi', false, 6); }, 1700); }
 }
-/** The modules of a type of tower, in one line of its sheet. */
-function evoMods(k) { const m = sim.modules[k] || {}, L = Object.keys(m); return L.length ? el('p', { className: 'mods' }, ...L.flatMap((q, i) => [i ? ' · ' : '', TD.tr(RG.modules[q].nom), m[q] > 1 ? ' ×' + m[q] : ''])) : null; }
 
 // ---- The choices
 const RARE = ['Commune', 'Rare', 'Légendaire'], MUT = { vif: 'rapide', dense: 'heart', bouclier: 'lock', nombre: 'essaim', orage: 'surcharge', taxe: 'coin', percee: 'portail' };
