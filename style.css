@@ -128,7 +128,7 @@ body.home #panel, body.home #hud, body.home #spells, body.home #boss, body.home 
 @media (max-aspect-ratio: 155/100) { #buffs.low { bottom: calc(320px + var(--sb)); } #buffs { right: calc(10px + var(--sr)); top: calc(64px + var(--st)); } #buffs.left { left: calc(10px + var(--sl)); } }
 
 /* Rogue Evolution */
-#h-cells[hidden], #spells button[hidden] { display: none; }
+#h-slots[hidden], #spells button[hidden] { display: none; }
 .card.lock { opacity: .34; } .card.lock > canvas:first-child { filter: grayscale(1) brightness(.55); } .card.lock span { visibility: hidden; }
 #b-next.wait { opacity: 1; color: var(--ink); border-color: #6cf0ff; background: rgba(28,92,110,.55); animation: nxt3 1.6s ease-in-out infinite; } @keyframes nxt3 { 50% { box-shadow: 0 0 16px rgba(108,240,255,.55); } }
 #screen .evob { max-width: 820px; width: 100%; background: rgba(9,12,19,.8); } #screen:has(.evob) { background: rgba(5,7,12,.42); } .evob.mutation h2 { color: #ff8d80 !important; }
@@ -146,5 +146,7 @@ body.home #panel, body.home #hud, body.home #spells, body.home #boss, body.home 
 #b-next .foes:empty { display: none; } #screen .wide > button { box-shadow: 0 0 0 7px rgba(9,12,19,.94); }
 @media (min-width: 800px) { #screen .labo { grid-template-columns: repeat(4, 1fr); } #screen .labo .tal { padding: 5px 8px; gap: 8px; } .labo .tal > canvas { max-width: 30px; } .labo small { font-size: calc(var(--f) * .84); line-height: 1.12; } }
 @media (max-height: 480px) { .labo { gap: 5px !important; margin: 4px 0 !important; } }
-@media (max-height: 340px) { .evoh ul { font-size: calc(var(--f) * .92); } .evoh li:last-child { display: none; } #screen .evoh button { min-height: 36px; margin: 2px; } #screen .evoh { padding: 6px 12px; gap: 14px; } .evoh .art { flex-basis: 30%; } .relics > div { padding: 2px 6px; } .relics { gap: 3px; } .relics small { line-height: 1.05; } .wide .plans { margin-bottom: 4px; } .win .plans, .evob + .plans { display: none; } #recap div { padding: 3px; } }
-#boss { transition: top .2s; } #stage:has(#tip.on) #boss, #stage:has(#hint.on) #boss { top: calc(60px + var(--st)); }
+@media (max-height: 340px) { .evoh ul { font-size: calc(var(--f) * .92); } .evoh li:nth-child(3) { display: none; } #screen .evoh button { min-height: 36px; margin: 2px; } #screen .evoh { padding: 6px 12px; gap: 14px; } .evoh .art { flex-basis: 30%; } .relics > div { padding: 2px 6px; } .relics { gap: 3px; } .relics small { line-height: 1.05; } .wide .plans { margin-bottom: 4px; } .win .plans, .evob + .plans { display: none; } #recap div { padding: 3px; } }
+#boss { transition: top .2s; } #stage:has(#tip.on) #boss, #stage:has(#hint.on) #boss { top: calc(60px + var(--st)); } #stage.tight:has(#tip.on) #boss, #stage.tight:has(#hint.on) #boss { top: calc(94px + var(--st)); }
+#h-slots.full { color: var(--gold); }
+#b-cam { position: absolute; z-index: 2; width: 46px; height: 46px; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--pane); border-color: rgba(108,240,255,.6); } #b-cam[hidden] { display: none; }

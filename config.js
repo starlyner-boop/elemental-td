@@ -41,8 +41,14 @@ window.CONFIG = {
   // Rogue Evolution (js/rogue.js)
   evoMoney: { value: 230, min: 100, max: 800, step: 10 },     // coins at the start of a run
   evoLives: { value: 30, min: 5, max: 100, step: 1 },         // lives at the start of a run
-  evoHp: { value: 1, min: 0.3, max: 3, step: 0.05 },          // all enemy health in this mode
-  evoGrowth: { value: 1.24, min: 1, max: 1.5, step: 0.005 },  // health multiplier per round
+  evoHp: { value: 1.4, min: 0.3, max: 3, step: 0.05 },          // all enemy health in this mode
+  evoGrowth: { value: 1.27, min: 1, max: 1.5, step: 0.005 },  // health multiplier per round, up to the third tier
+  evoLate: { value: 1.18, min: 1, max: 1.5, step: 0.005 },    // the same after it: a run has no end, only tiers
+  evoSlots: { value: 4, min: 1, max: 20, step: 1 },           // towers that may stand at once, one more at each tier
+  evoSlotMost: { value: 10, min: 1, max: 40, step: 1 },       // and never more than this
+  evoPower: { value: 1.6, min: 0.5, max: 5, step: 0.05 },     // damage of every tower in this mode: fewer of them, each stronger
+  evoTopStep: { value: 2.2, min: 1, max: 5, step: 0.1 },      // price of each new mastery against the one before
+  evoHaste: { value: 0.04, min: 0, max: 0.3, step: 0.01 },    // more enemy speed at each tier: the circuit gets long
   evoWave: { value: 120, min: 20, max: 600, step: 10 },       // health of the first round, before it is shared between enemies
   evoWaveStep: { value: 62, min: 0, max: 300, step: 2 },      // more of it each round
   evoSpeed: { value: 0.72, min: 0.3, max: 1.5, step: 0.02 },  // enemy speed: the first circuit is very short

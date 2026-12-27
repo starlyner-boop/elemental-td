@@ -212,6 +212,7 @@
       case 'end': if (once('end', 0.08)) { click(t, 0.4, 4200); body(t, 900, 140, 0.12, 0.22, 'sawtooth'); } break;
       case 'pull': case 'loop': body(t, 420, 60, 0.6, 0.4, 'triangle'); air(t, 0.6, 0.4, 3000, 260, 1.4, 'bandpass', 0.8); break;
       case 'again': click(t, 0.9, 900); body(t, 150, 24, 1.4, 1); air(t, 1.5, 0.8, 3200, 90, 0.5, 'lowpass', 1); ding([523, 784, 1047, 1568], 0.14, 0.12, 0.6); break;
+      case 'tier': seq([392, 523, 659, 784, 1047, 1319], 0.18, 0.25, 0.12, 0.09); body(t, 60, 150, 1.1, 0.7); air(t, 1.2, 0.4, 300, 4600, 1.4, 'bandpass', 0.8); break;
       case 'win': seq([523, 523, 523, 698, 880, 784, 880, 1047], 0.22, 0.25, 0.12, 0.14); break;
       case 'lose': seq([392, 370, 349, 330, 262], 0.3, 'triangle', 0.2, 0.2); break;
     }

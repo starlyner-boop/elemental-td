@@ -46,6 +46,7 @@
       case 'end': this.flare(x, 0.3, z, 0.8, '#ffffff', 0.12, 6); this.beams.push({ a: [x - 0.5, 0.65, z], b: [x + 0.5, 0.1, z], w: 0.02, c: [1, 1, 1], t: 0.16, T: 0.16, k: 6 }); break;
       case 'pull': case 'loop': { const x2 = ev.x2 * U, z2 = ev.y2 * U; this.wave(x, 0.1, z, -1, 0.4, 0.6); this.front(x, z, 0.9, '#c08cff', 0.35, 3); this.bolt([x, 0.3, z], [x2, 0.3, z2], 0.3, 0.03, '#c08cff', 5, 0.3); this.lit(x2, 0.5, z2, 3, '#c08cff', 9, 0.4); this.label(ev.k === 'loop' ? 'Boucle' : 'Singularité', X, Y, 1, '#e2ccff', true); break; }
       case 'again': this.white = 0.6; this.hold = 0.12; this.slow = 1; this.jolt(1); this.wave(x, 0.4, z, 2.6, 0.5, 1.2); this.explode(x, 0.4, z, 2.4, '#8fdcff', '#ffffff', 3); this.column(x, z, '#8fdcff', 0.8, 8, 1.4, 6); this.front(x, z, 11, '#8fdcff', 1.3, 4); this.label('Seconde chance', X, Y, 1.6, '#ffffff', true); break;
+      case 'tier': { const [w, h] = this.size; this.white = 0.45; this.tintFlash = [0.55, 0.9, 1]; this.jolt(0.5); this.column(x, z, '#6cf0ff', 0.7, 8, 1.5, 6); this.front(x, z, Math.hypot(w, h) * 0.7, '#6cf0ff', 1.5, 3.4); this.wave(x, 0.4, z, 2, 0.45, 1.1); this.lit(x, 1, z, 6, '#6cf0ff', 16, 0.9); for (const c of this.sim.cells) { const [a, b] = this.sim.at(c); this.burst(a * U, 0.05, b * U, ['#6cf0ff', '#ffffff'], 3, 0.6, 0.9, 2.6, 3, 0.013, 3, 5); } break; }
       case 'full': break;
     }
   };

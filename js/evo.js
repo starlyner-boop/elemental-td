@@ -1,15 +1,15 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // Rogue Evolution's screens: the way in, the choices between two rounds, the laboratory, the pause and the end. Rules in js/rogue.js.
-const RG = TD.ROGUE, EVO = store.evo; let evoHold = false, evoGain = null; // hold: the player looks at the board before choosing; gain: what the last run brought
+const RG = TD.ROGUE, EVO = store.evo; let evoHold = false, evoGain = null, evoGain0 = 0; // hold: the player looks at the board before choosing; gain: what the last run brought; gain0: the record before it
 EVO.wake = Math.min(EVO.wake, EVO.top);
 /** A new run with what the laboratory opened. */
 function evoNew() { return new TD.Rogue({ seed: Number(params.get('seed')) || 1 + Date.now() % 1000003, wake: EVO.wake, lab: EVO.lab, open: EVO.open, hero: heroId(), fx: true }); }
-function evoStart() { EVO.run = null; evo = true; day = null; evoHold = false; newGame(); go('play'); persist(); }
-function evoResume() { const s = TD.Rogue.restore(EVO.run, { fx: true }); if (!s) { EVO.run = null; persist(); go('evo'); return; } evoHold = false; newGame(s); go('play'); }
+function evoStart() { EVO.run = null; evoGain0 = EVO.best; evo = true; day = null; evoHold = false; newGame(); go('play'); persist(); }
+function evoResume() { const s = TD.Rogue.restore(EVO.run, { fx: true }); if (!s) { EVO.run = null; persist(); go('evo'); return; } evoHold = false; evoGain0 = EVO.best; newGame(s); go('play'); }
 /** Back to the classic game behind the menus. */
 function evoLeave(to) { evo = false; newGame(); go(to); }
 /** Changes when the counters and the next button must be written again. */
-const evoKey = () => [sim.offers.length, !!sim.grow, sim.cells.length, sim.plans.length, sim.powers.length, sim.maxLives, sim.elite].join('.');
+const evoKey = () => [sim.offers.length, !!sim.grow, sim.placed, sim.held, sim.plans.length, sim.powers.length, sim.maxLives, sim.elite].join('.');
 /** The next button between two rounds: first the choices, then the circuit, then the round. */
 function evoNext() {
   if (sim.active || sim.over || (!sim.offers.length && !sim.grow)) { if (nextKey.startsWith('evo')) nextKey = ''; return false; }
@@ -17,10 +17,15 @@ function evoNext() {
   if (def) for (const k of new Set(def.map(g => g[0]))) foes.append(icon(TD.enemySprite(k, 0), 25)); for (const e in badges) badges[e].classList.toggle('next', !!def && def.some(g => TD.elsOf(g[0]).includes(e)));
   b.disabled = !o; b.className = o ? 'go' : 'wait'; b.replaceChildren(el('span', { textContent: o ? 'Faire ton choix' : 'Prolonge le circuit' }), foes); b.setAttribute('aria-label', TD.tr(o ? 'Faire ton choix' : 'Prolonge le circuit')); return true;
 }
+/** A tier is reached: its echoes are kept at once, the next one is already running. */
+function evoTier(ev) {
+  EVO.echo += ev.echo; EVO.best = Math.max(EVO.best, sim.held); let more = ''; if (ev.n >= RG.wake.at && sim.wake >= EVO.top && EVO.top < RG.wake.most) { EVO.top = sim.wake + 1; more = `Éveil ${EVO.top} débloqué`; }
+  keepRun(); buzz(60); $('banner').textContent = TD.tr(`Palier ${ev.n}`); replay($('banner'), 'on'); tip(`+${ev.echo} échos, et une place de tour en plus : ${sim.slots}`, false, 4); if (more) tip(more, false, 3);
+}
 /** What the game's events mean for this mode. */
 function evoEvent(ev) {
   if (ev.k === 'pick' && ev.what === 'garde') buildHero(); if (ev.k === 'pick') hudKey = nextKey = '';
-  if (ev.k === 'grow') { buzz(24); ui.pad = null; } if (ev.k === 'again') buzz(200); if (ev.k === 'full') tip('Le circuit ne peut plus grandir : des pièces à la place', false, 3);
+  if (ev.k === 'tier') evoTier(ev); if (ev.k === 'grow') { buzz(24); ui.pad = null; } if (ev.k === 'again') buzz(200); if (ev.k === 'full') tip('Le circuit ne peut plus grandir : des pièces à la place', false, 3);
   if (ev.k === 'clear' && sim.grow && EVO.tip < 3) { EVO.tip++; setTimeout(() => { if (scene === 'play' && sim.grow) tip('Touche une case qui brille : le circuit y passera, et ce qu’elle porte est à toi', false, 6); }, 1700); }
 }
 
@@ -47,11 +52,11 @@ SCREENS.offre = () => {
 
 // ---- The way in
 const evoStat = (pic, big, small) => el('div', {}, icon(pic, 26), el('b', { textContent: String(big) }), el('small', { textContent: small }));
-/** The circuit growing, drawn small: six cells, then more. */
+/** The circuit growing, drawn small: six cells, then more, out of the picture. */
 function evoArt() {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), P = [[6, 3], [5, 3], [5, 2], [6, 2], [7, 2], [7, 3], [7, 4], [6, 4], [5, 4], [4, 4], [4, 3], [4, 2], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5]], S = 44; c.width = 528; c.height = 308; c.className = 'ic';
+  const c = document.createElement('canvas'), g = c.getContext('2d'), P = [[6, 3], [5, 3], [5, 2], [6, 2], [7, 2], [7, 3], [7, 4], [6, 4], [5, 4], [4, 4], [4, 3], [4, 2], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5]], S = 44; for (const q of [[7, 5], [6, 5], [5, 5], [4, 5], [3, 5], [3, 6], [3, 7], [4, 7], [5, 7], [6, 7], [7, 7], [8, 7], [9, 7], [9, 6], [9, 5], [10, 5], [10, 4], [10, 3], [10, 2]]) P.push(q); c.width = 528; c.height = 308; c.className = 'ic';
   g.strokeStyle = 'rgba(150,190,240,.16)'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= 12; x++) { g.moveTo(x * S, 0); g.lineTo(x * S, 308); } for (let y = 0; y <= 7; y++) { g.moveTo(0, y * S); g.lineTo(528, y * S); } g.stroke();
-  P.forEach(([x, y], i) => { const a = i < 6 ? 1 : Math.max(0.1, 0.62 - (i - 6) * 0.04); g.fillStyle = `rgba(108,240,255,${a * 0.2})`; g.strokeStyle = `rgba(108,240,255,${a})`; g.lineWidth = i < 6 ? 3 : 1.6; g.beginPath(); g.rect(x * S + 4, y * S + 4, S - 8, S - 8); g.fill(); g.stroke(); });
+  P.forEach(([x, y], i) => { const a = i < 6 ? 1 : Math.max(0.12, 0.66 - (i - 6) * 0.017); g.fillStyle = `rgba(108,240,255,${a * 0.2})`; g.strokeStyle = `rgba(108,240,255,${a})`; g.lineWidth = i < 6 ? 3 : 1.6; g.beginPath(); g.rect(x * S + 4, y * S + 4, S - 8, S - 8); g.fill(); g.stroke(); });
   const D = (x, y, r, col) => { g.save(); g.translate((x + 0.5) * S, (y + 0.5) * S); g.rotate(Math.PI / 4); g.shadowColor = col; g.shadowBlur = 22; g.fillStyle = col; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); }; D(6, 3, 11, '#ffffff'); for (const [x, y, col] of [[3, 2, '#2f86ff'], [3, 4, '#ff3d2a'], [9, 2, '#ffae2a'], [9, 4, '#ff48a4'], [6, 5, '#2f86ff'], [2, 5, '#ffae2a']]) { g.save(); g.shadowColor = col; g.shadowBlur = 16; g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo((x + 0.5) * S + Math.cos(i * Math.PI / 3 + Math.PI / 6) * 14, (y + 0.5) * S + Math.sin(i * Math.PI / 3 + Math.PI / 6) * 14); g.closePath(); g.stroke(); g.restore(); }
   return c;
 }
@@ -61,8 +66,8 @@ SCREENS.evo = () => {
   if (wake) { wake.firstChild.disabled = !EVO.wake; wake.lastChild.disabled = EVO.wake >= EVO.top; wake.firstChild.ariaLabel = TD.tr('Moins'); wake.lastChild.ariaLabel = TD.tr('Plus'); }
   const lab = btn('', () => go('labo')); lab.append(icon(ICONS.lab(), 20), ' ', TD.tr('Laboratoire'), ' ', icon(ICONS.echo(), 18), ' ' + EVO.echo); const who = btn('', () => { heroBack = 'evo'; go('heroes'); }, 'who'); who.append(icon(face(heroId()), 28), TD.HEROES[heroId()].nom);
   return el('div', { className: 'box wide evoh' }, el('div', { className: 'art' }, evoArt()), el('div', { className: 'in' }, el('h2', { textContent: 'Rogue Evolution' }),
-    el('ul', {}, el('li', { textContent: 'Le circuit commence avec 6 cases et s’allonge d’une case à chaque manche.' }), el('li', { textContent: 'Les tours se posent sur les cases du quadrillage.' }), el('li', { textContent: 'Chaque case ajoutée apporte une tour, une évolution, une relique ou des pièces.' }), el('li', { textContent: `Un boss toutes les ${RG.act} manches. Une seule vie : la partie perdue est perdue.` })),
-    EVO.runs ? el('div', { className: 'stats3' }, evoStat(ICONS.flag(), EVO.best, 'meilleure manche'), evoStat(ICONS.crown(), EVO.wins, EVO.wins > 1 ? 'victoires' : 'victoire'), evoStat(ICONS.circuit(), EVO.runs, EVO.runs > 1 ? 'parties' : 'partie')) : null, wake,
+    el('ul', {}, el('li', { textContent: 'Le circuit commence avec 6 cases et s’allonge d’une case à chaque manche, sans fin.' }), el('li', { textContent: `Peu de tours, mais puissantes : ${tune.evoSlots} au départ, une de plus à chaque palier.` }), el('li', { textContent: 'Chaque case ajoutée apporte une tour, une évolution, une relique ou des pièces.' }), el('li', { textContent: `Un palier toutes les ${RG.act} manches, gardé par un boss. Jusqu’où iras-tu ?` })),
+    EVO.runs ? el('div', { className: 'stats3' }, evoStat(ICONS.flag(), EVO.best, 'meilleure manche'), evoStat(ICONS.crown(), Math.floor(EVO.best / RG.act), 'meilleur palier'), evoStat(ICONS.circuit(), EVO.runs, EVO.runs > 1 ? 'parties' : 'partie')) : null, wake,
     el('div', { className: 'row' }, R ? btn(`Continuer, manche ${R.wave + 1}`, evoResume, 'go') : null, start), el('div', { className: 'row' }, lab, who, btn('Retour', () => go('title')))));
 };
 SCREENS.labo = () => {
@@ -79,17 +84,14 @@ SCREENS.labo = () => {
 const evoList = () => [el('div', { className: 'plans' }, ...sim.plans.map(k => { const m = sim.modules[k] || {}, n = Object.values(m).reduce((a, b) => a + b, 0); return el('span', { title: TD.TOWERS[k].nom }, twr(k, 34), n ? el('em', { textContent: '+' + n }) : null); })), sim.relics.length || sim.mutations.length ? el('div', { className: 'relics' }, ...sim.relics.map(k => el('div', {}, icon(TD.relicIcon(k), 20), el('span', {}, el('b', { textContent: RG.relics[k].nom }), el('small', { textContent: RG.relics[k].txt })))), ...sim.mutations.map(k => el('div', { className: 'mut' }, icon(ICONS[MUT[k]](), 20), el('span', {}, el('b', { textContent: RG.mutations[k].nom }), el('small', { textContent: RG.mutations[k].txt }))))) : null];
 function evoPause() {
   const quit = el('button', { textContent: 'Abandonner', onclick: () => { if (!quit.sure) { quit.sure = true; quit.textContent = TD.tr('Sûr ?'); quit.classList.add('sure'); return; } if (!sim.kit) { EVO.run = null; persist(); evoLeave('evo'); return; } sim.over = 'lose'; evoRecord(); go('over'); } });
-  return el('div', { className: 'box wide' }, el('h2', { textContent: sim.wave ? `Manche ${sim.wave}, circuit de ${sim.cells.length} cases` : 'Pause' }), ...evoList(), el('div', { className: 'row' }, btn('Reprendre', () => go('play'), 'go'), btn('Réglages', () => { back = 'pause'; go('options'); }), btn('Menu', () => { if (sim.kit) keepRun(); evoLeave('title'); }), quit));
+  return el('div', { className: 'box wide' }, el('h2', { textContent: sim.wave ? `Palier ${sim.tier}, manche ${sim.wave}` : 'Pause' }), ...evoList(), el('div', { className: 'row' }, btn('Reprendre', () => go('play'), 'go'), btn('Réglages', () => { back = 'pause'; go('options'); }), btn('Menu', () => { if (sim.kit) keepRun(); evoLeave('title'); }), quit));
 }
-/** Writes the end of a run: echoes, records, the next level of awakening. */
-function evoRecord() {
-  const won = sim.over === 'win', n = won ? sim.wave : Math.max(0, sim.wave - 1), g = Math.max(0, sim.echoes - sim.given); sim.given += g; evoGain = { n: g, best: n > EVO.best, wake: false }; EVO.echo += g; EVO.best = Math.max(EVO.best, n); EVO.run = null;
-  if (won) { EVO.wins++; if (sim.wake >= EVO.top && EVO.top < RG.wake.most) { EVO.top = EVO.wake = sim.wake + 1; evoGain.wake = true; } } persist();
-}
+/** Writes the end of a run: the echoes not yet paid by a tier, and the record. */
+function evoRecord() { const g = Math.max(0, sim.echoes - sim.given); sim.given += g; evoGain = { n: sim.given, best: sim.held > evoGain0 }; EVO.echo += g; EVO.best = Math.max(EVO.best, sim.held); EVO.run = null; persist(); }
 function evoEnd() {
-  const won = sim.over === 'win', G = evoGain || { n: 0 }, near = Object.values(RG.lab).some((L, i) => EVO.echo >= (L.cost[EVO.lab[Object.keys(RG.lab)[i]] || 0] || 1e9));
-  return el('div', { className: 'box wide' + (won ? ' win' : '') }, el('h2', { textContent: won ? 'Évolution accomplie' : 'Circuit rompu' }), el('p', { textContent: `Manche ${sim.wave}, circuit de ${sim.cells.length} cases, ${sim.kills} ennemis vaincus.` }),
-    el('p', { className: 'gain' }, icon(ICONS.echo(), 26), el('b', { textContent: ` +${G.n} échos` }), G.best ? el('span', { textContent: 'Nouveau record' }) : null, G.wake ? el('span', { textContent: `Éveil ${EVO.top} débloqué` }) : null), prizes(), recap(), ...evoList().slice(0, 1),
-    el('div', { className: 'row' }, won && !sim.endless ? btn('Continuer en infini', () => { sim.goEndless(); evoHold = false; hudKey = nextKey = ''; EVO.run = sim.saved; persist(); go('play'); }, 'go') : null, btn('Nouvelle partie', evoStart, won ? '' : 'go'), btn(near ? 'Laboratoire : à ouvrir' : 'Laboratoire', () => evoLeave('labo')), btn('Menu', () => evoLeave('title'))));
+  const G = evoGain || { n: 0 }, near = Object.values(RG.lab).some((L, i) => EVO.echo >= (L.cost[EVO.lab[Object.keys(RG.lab)[i]] || 0] || 1e9));
+  return el('div', { className: 'box wide' + (G.best ? ' win' : '') }, el('h2', { textContent: sim.tier ? `Palier ${sim.tier}` : 'Circuit rompu' }), el('p', { textContent: `Manche ${sim.held}, circuit de ${sim.cells.length} cases, ${sim.kills} ennemis vaincus.` }),
+    el('p', { className: 'gain' }, icon(ICONS.echo(), 26), el('b', { textContent: ` +${G.n} échos` }), G.best ? el('span', { textContent: 'Nouveau record' }) : null), prizes(), recap(), ...evoList().slice(0, 1),
+    el('div', { className: 'row' }, btn('Nouvelle partie', evoStart, 'go'), btn(near ? 'Laboratoire : à ouvrir' : 'Laboratoire', () => evoLeave('labo')), btn('Menu', () => evoLeave('title'))));
 }
 if (scene === 'evo' || scene === 'labo') go(scene);

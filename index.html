@@ -18,7 +18,7 @@
 <body class="home">
 <div id="app">
   <div id="stage"><canvas id="gl" aria-hidden="true"></canvas><canvas id="game" aria-label="Carte"></canvas><div id="banner"></div>
-    <div id="hud"><span class="stat" id="h-lives"></span><span class="stat" id="h-money"></span><span class="stat" id="h-wave"></span><span class="stat" id="h-cells" hidden></span></div>
+    <div id="hud"><span class="stat" id="h-lives"></span><span class="stat" id="h-money"></span><span class="stat" id="h-wave"></span><span class="stat" id="h-slots" hidden></span></div>
     <div id="boss"><span></span><i><b></b></i></div><div id="spells"></div><div id="ribbon"><div id="foe"></div><div id="tip" role="status"></div><div id="hint"></div></div></div>
   <aside id="panel">
     <div id="keys"><button id="b-pause" aria-label="Pause"></button><button id="b-speed" aria-label="Vitesse"></button></div>
@@ -27,6 +27,7 @@
     <button id="b-next"></button>
   </aside>
   <div id="buffs" hidden></div>
+  <button id="b-cam" hidden aria-label="Vue normale"></button>
   <div id="point"></div>
   <div id="screen" class="on"><b class="load">Élémental TD</b></div>
   <div id="rotate"><div class="box"><p>Tourne ton appareil</p><p class="small">Le jeu se joue en paysage.</p></div></div>
@@ -47,6 +48,7 @@
 <script src="js/scene.js"></script>
 <script src="js/board.js"></script>
 <script src="js/grid.js"></script>
+<script src="js/camera.js"></script>
 <script src="js/art.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/main.js"></script>

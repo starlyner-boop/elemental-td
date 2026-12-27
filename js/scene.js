@@ -56,9 +56,9 @@
       const id = sim.mapId; if (this.worlds[id]) return false; const g = this.plans[id] || (this.plans[id] = TD.boardSteps(this.E, sim)), end = performance.now() + ms; let r; do r = g.next(); while (!r.done && performance.now() < end);
       if (r.done) { this.worlds[id] = r.value; delete this.plans[id]; } return !r.done;
     }
-    setMap(sim) { if (sim.map.grid && this.worlds[sim.mapId]) this.forget(sim.mapId); this.w = this.world(sim); this.E.land = this.w.land; this.E.statics = this.w.statics; this.clearFx(); this.track.clear(); this.tow.clear(); this.bossId = this.bossT = this.drama = this.slow = 0; this.day = this.dayOf(sim); }
+    setMap(sim) { if (sim.map.grid && this.worlds[sim.mapId]) this.forget(sim.mapId); this.w = this.world(sim); this.E.land = this.w.land; this.E.statics = this.w.statics; this.clearFx(); this.area = null; this.home(true); this.track.clear(); this.tow.clear(); this.bossId = this.bossT = this.drama = this.slow = 0; this.day = this.dayOf(sim); }
     /** How far the game has gone, 0 to 1: the light of the board follows it. */
-    dayOf(sim) { return clamp(Math.max(0, sim.wave - 1) / Math.max(1, (sim.day ? TD.DAY_WAVES : sim.total || TD.WAVES.length) - 1)); }
+    dayOf(sim) { if (sim.rogue) return clamp(sim.held / 40); return clamp(Math.max(0, sim.wave - 1) / Math.max(1, (sim.day ? TD.DAY_WAVES : sim.total || TD.WAVES.length) - 1)); }
 
     // ---- Camera
     resize() {
@@ -72,16 +72,16 @@
     inset = { l: 0, t: 0, r: 0, b: 0 };
     get size() { return this.w ? this.w.size : [12.8, 7.2]; }
     /** The slope that makes the map fill the free part of the stage. */
-    slope() { const i = this.inset, [w, h] = this.size; return clamp(Math.asin(Math.min(1, w / h / ((this.sw - i.l - i.r) / Math.max(1, this.sh - i.t - i.b)) * 0.97)), 0.8, 1.15); }
-    /** A camera that frames the whole map in the free part of the stage. yaw, zoom and the aim point move it for the cinematics. */
-    lens(asp, pitch, yaw = 0, zoom = 1, at = null, raise = 0, free = this.show ? null : this.inset) {
-      const fov = 0.44, near = 2, far = 70, P = M4.persp(fov, asp, near, far), [w, h] = this.size, i = free || { l: 0, t: 0, r: 0, b: 0 }, key = [asp, pitch, w, h, i.l, i.t, i.r, i.b].join();
+    slope() { const i = this.inset, [x0, z0, x1, z1] = this.frame, w = x1 - x0, h = z1 - z0; return clamp(Math.asin(Math.min(1, w / h / ((this.sw - i.l - i.r) / Math.max(1, this.sh - i.t - i.b)) * 0.97)), 0.8, 1.15); }
+    /** A camera that frames the map (see frame) in the free part of the stage. yaw, zoom and the aim point move it for the cinematics; own: where the player moved it (js/camera.js). */
+    lens(asp, pitch, yaw = 0, zoom = 1, at = null, raise = 0, free = this.show ? null : this.inset, own = null) {
+      const fov = 0.44, near = 2, far = 70, P = M4.persp(fov, asp, near, far), [x0, z0, x1, z1] = this.frame, i = free || { l: 0, t: 0, r: 0, b: 0 }, key = [asp, pitch, x0, z0, x1, z1, i.l, i.t, i.r, i.b].join();
       if (!this.fit || this.fit.key !== key) { // distance and aim that hold the map's corners
-        const tan = Math.tan(fov / 2), L = -1 + 2 * i.l / this.sw, Rr = 1 - 2 * i.r / this.sw, B = -1 + 2 * i.b / this.sh, T = 1 - 2 * i.t / this.sh, pts = [[-0.1, 0, 0.15], [w + 0.05, 0, 0.15], [0, 0, h], [w, 0, h], [0.6, 0.7, 0.5], [w - 0.6, 0.7, 0.5]];
-        let D = 18, tx = w / 2, tz = h / 2; for (let n = 0; n < 40; n++) { const vp = M4.mul(P, M4.look([tx, Math.sin(pitch) * D, tz + Math.cos(pitch) * D], [tx, 0, tz])); let a = 9, b = -9, c = 9, d = -9; for (const p of pts) { const q = M4.apply(vp, p); a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } D *= mix(1, Math.max((b - a) / (Rr - L), (d - c) / (T - B)), 0.6); tx += ((a + b) - (L + Rr)) / 2 * D * tan * asp * 0.7; tz -= ((c + d) - (B + T)) / 2 * D * tan / Math.sin(pitch) * 0.7; }
+        const tan = Math.tan(fov / 2), L = -1 + 2 * i.l / this.sw, Rr = 1 - 2 * i.r / this.sw, B = -1 + 2 * i.b / this.sh, T = 1 - 2 * i.t / this.sh, pts = [[x0 - 0.1, 0, z0 + 0.15], [x1 + 0.05, 0, z0 + 0.15], [x0, 0, z1], [x1, 0, z1], [x0 + 0.6, 0.7, z0 + 0.5], [x1 - 0.6, 0.7, z0 + 0.5]];
+        let D = 18, tx = (x0 + x1) / 2, tz = (z0 + z1) / 2; for (let n = 0; n < 40; n++) { const vp = M4.mul(P, M4.look([tx, Math.sin(pitch) * D, tz + Math.cos(pitch) * D], [tx, 0, tz])); let a = 9, b = -9, c = 9, d = -9; for (const p of pts) { const q = M4.apply(vp, p); a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } D *= mix(1, Math.max((b - a) / (Rr - L), (d - c) / (T - B)), 0.6); tx += ((a + b) - (L + Rr)) / 2 * D * tan * asp * 0.7; tz -= ((c + d) - (B + T)) / 2 * D * tan / Math.sin(pitch) * 0.7; }
         this.fit = { key, D, tx, tz };
       }
-      let { D, tx, tz } = this.fit; if (at) { tx = mix(tx, at[0], at[2]); tz = mix(tz, at[1], at[2]); } D *= zoom;
+      let { D, tx, tz } = this.fit; if (at) { tx = mix(tx, at[0], at[2]); tz = mix(tz, at[1], at[2]); } D *= zoom; if (own) { tx += own.x; tz += own.z; pitch += own.tilt; yaw += own.yaw; D /= own.zoom; }
       const dir = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], eye = [tx + dir[0] * D, dir[1] * D + raise, tz + dir[2] * D], view = M4.look(eye, [tx, raise, tz]), vp = M4.mul(P, view);
       return { vp, eye, near, far, right: [view[0], view[4], view[8]], up: [view[1], view[5], view[9]], dir };
     }
@@ -91,10 +91,10 @@
       const asp = this.sw / this.sh, base = this.slope(), [mw, mh] = this.size;
       if (this.show) { const a = this.t * 0.09; return this.lens(asp, 0.52 + Math.sin(a * 0.7) * 0.05, Math.sin(a) * 0.4, 0.6, [mw / 2 + Math.sin(a * 0.8) * 1.4, mh * 0.5, 0.9], 0.2); }
       if (this.flown < 1) this.flown = Math.min(1, this.flown + dt / (this.still ? 0.01 : 1.9));
-      const f = 1 - Math.pow(1 - this.flown, 3), busy = ui.place || ui.spell || ui.sel || this.still;
+      const f = 1 - Math.pow(1 - this.flown, 3), busy = ui.place || ui.spell || ui.sel || this.still || this.free;
       const B = this.bossAt && !busy ? this.bossAt : null; this.drama = clamp(this.drama + (B && this.bossT > 0 ? dt * 1.4 : -dt * 1.1)); this.bossT = (this.bossT || 0) - dt; if (B) this.last = [B.x * U, B.y * U];
-      const k = ease(this.drama); if (f < 1) return this.lens(asp, mix(0.42, base, f), mix(-0.55, 0, f), mix(0.55, 1, f), [mix(mw * 0.3, mw / 2, f), mh / 2, 1 - f], mix(0.5, 0, f));
-      return k > 0 && this.last ? this.lens(asp, mix(base, 0.72, k), 0.16 * k, mix(1, 0.5, k), [this.last[0], this.last[1], 0.92 * k], 0.25 * k) : this.lens(asp, base);
+      const k = ease(this.drama); if (f < 1) return this.lens(asp, mix(0.42, base, f), mix(-0.55, 0, f), mix(0.55, 1, f), [mix(mw * 0.3, mw / 2, f), mh / 2, 1 - f], mix(0.5, 0, f), this.inset, this.free);
+      return k > 0 && this.last ? this.lens(asp, mix(base, 0.72, k), 0.16 * k, mix(1, 0.5, k), [this.last[0], this.last[1], 0.92 * k], 0.25 * k) : this.lens(asp, base, 0, 1, null, 0, this.inset, this.free);
     }
     /** From the ground (map units, height in world units) to a point of the stage in CSS pixels. */
     toScreen(x, y, h = 0) { const q = M4.apply(this.cam.vp, [x * U, h, y * U]); return [(q[0] * 0.5 + 0.5) * this.sw, (0.5 - q[1] * 0.5) * this.sh]; }
@@ -285,7 +285,7 @@
       this.sim = sim; this.t += dt; const E = this.E, W = this.w, t = this.t, still = this.still, [mw, mh] = W.size; this.teach = sim.wave <= 4; this.shake = Math.max(0, this.shake - dt); const target = this.dayOf(sim); this.day += clamp(target - this.day, -dt * 0.03, dt * 0.03); this.flow = mix(this.flow, sim.active ? 1 : 0.22, Math.min(1, dt * 2));
       const B = sim.enemies.find(e => e.def.boss); if (B && this.bossId !== B.id && B.d > 95) { this.bossId = B.id; this.bossT = 1.9; } this.bossAt = B;
       if (this.gridTick) this.gridTick(sim, dt);
-      const cam = this.cam = this.pose(ui, dt, sim); if (this.shake > 0 && !still) { const a = Math.min(1, this.shake) * 0.08, o = new Float32Array(cam.vp), sx = (Math.sin(t * 71) + Math.sin(t * 47)) * a * 0.18, sy = (Math.cos(t * 83) + Math.sin(t * 59)) * a * 0.18; for (let i = 0; i < 4; i++) { o[i * 4] += sx * cam.vp[i * 4 + 3]; o[i * 4 + 1] += sy * cam.vp[i * 4 + 3]; } cam.vp = o; }
+      this.camUi = ui; this.camTick(sim, dt, ui); const cam = this.cam = this.pose(ui, dt, sim); if (this.shake > 0 && !still) { const a = Math.min(1, this.shake) * 0.08, o = new Float32Array(cam.vp), sx = (Math.sin(t * 71) + Math.sin(t * 47)) * a * 0.18, sy = (Math.cos(t * 83) + Math.sin(t * 59)) * a * 0.18; for (let i = 0; i < 4; i++) { o[i * 4] += sx * cam.vp[i * 4 + 3]; o[i * 4 + 1] += sy * cam.vp[i * 4 + 3]; } cam.vp = o; }
       const env = this.light(W, this.show ? (this.showDay || 0.5) : this.day, cam); E.begin();
       const Q = (...a) => E.quad(...a), low = W.low, acc = this.accNow;
       // the crystal and the gates

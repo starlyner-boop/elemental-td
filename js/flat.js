@@ -27,11 +27,11 @@
   class View {
     constructor(cv) { this.cv = cv; cv.width = W; cv.height = H; this.g = cv.getContext('2d', { alpha: false }); this.t = 0; this.shake = 0; this.clear(); }
     clear() { this.parts = []; this.rings = []; this.lines = []; this.texts = []; this.red = 0; this.white = 0; }
-    setMap(sim) { this.ground = this.paintGround(sim); this.gridKey = this.keyOf(sim); this.clear(); }
+    setMap(sim) { const [w, h] = sim.map.size || [W, H], n = Math.max(H, h, Math.ceil(w * H / W)); if (this.cv.height !== n) { this.cv.height = n; this.cv.width = Math.round(n * W / H); } this.ground = this.paintGround(sim); this.gridKey = this.keyOf(sim); this.clear(); }
     keyOf(sim) { return sim.cells ? sim.cells.length + ',' + (sim.map.pads || []).length : ''; }
     /** The board, once: the slab, its grid, the road and its lit edges. */
     paintGround(sim) {
-      const c = document.createElement('canvas'), g = c.getContext('2d'), m = sim.map, L = TD.LIGHTS[m.theme || 'pre'], [w, h] = m.size || [W, H]; c.width = W; c.height = H; g.fillStyle = '#07090e'; g.fillRect(0, 0, W, H); g.fillStyle = '#121721'; g.fillRect(0, 0, w, h);
+      const c = document.createElement('canvas'), g = c.getContext('2d'), m = sim.map, L = TD.LIGHTS[m.theme || 'pre'], [w, h] = m.size || [W, H]; c.width = this.cv.width; c.height = this.cv.height; g.fillStyle = '#07090e'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#121721'; g.fillRect(0, 0, w, h);
       g.strokeStyle = 'rgba(150,180,230,.09)'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= w; x += 80) { g.moveTo(x, 0); g.lineTo(x, h); } for (let y = 0; y <= h; y += 80) { g.moveTo(0, y); g.lineTo(w, y); } g.stroke();
       for (const [x, y, r, kind] of m.rocks || []) { if (kind === 'eau') { g.beginPath(); g.arc(x, y, r, 0, PI2); g.fillStyle = '#05070b'; g.fill(); g.strokeStyle = L.pit; g.lineWidth = 3; g.stroke(); } else { poly(g, kind === 'arbres' ? 5 : 6, x, y, r * 0.8, x); g.fillStyle = '#232a38'; g.fill(); g.strokeStyle = '#3a4458'; g.lineWidth = 2; g.stroke(); } }
       g.lineJoin = 'round'; for (const [lw, col] of [[64, L.acc], [58, '#080a10']]) for (const r of sim.roads) { g.beginPath(); r.pts.forEach(([x, y]) => g.lineTo(x, y)); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); }
@@ -78,7 +78,7 @@
       if (ui.pad) { circle(ui.pad.x, ui.pad.y, 38 + Math.sin(t * 6) * 3, TD.PADS[ui.pad.k].c, 4); say(TD.tr(TD.PADS[ui.pad.k].txt), ui.pad.x, Math.max(24, ui.pad.y - 54), '#ffffff', 24); }
       if (ui.ghost) { const { x, y, ok, kind, mark, pad } = ui.ghost, d = TD.TOWERS[kind] || TD.HEROES[kind], c = ok ? ['#ff9c6a', '#ffe08a', '#7dffb0'][mark] || '#ffffff' : '#ff4a4a'; circle(x, y, d.range, c, 3, ok ? 'rgba(255,255,255,.06)' : 'rgba(255,60,60,.12)'); g.globalAlpha = ok ? 0.95 : 0.5; const s = TD.towerSprite(kind, 0, 1); g.drawImage(s, x - s.width / 2, y - s.height / 2); g.globalAlpha = 1; if (ok && mark != null) say(TD.tr(['Voit peu de chemin', 'Bonne vue', 'Vue excellente'][mark]), x, y - 52, c, 22); if (pad) say(TD.tr(TD.PADS[pad].txt), x, y - (mark != null ? 80 : 52), '#ffffff', 24); }
       for (const l of this.texts) { l.t -= dt; l.y -= dt * 34; say(l.s, l.x, l.y, l.c, l.big ? 26 : 18); } this.texts = this.texts.filter(l => l.t > 0);
-      this.red = Math.max(0, this.red - dt); this.white = Math.max(0, this.white - dt); if (this.red > 0 || this.white > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = this.red > 0 ? `rgba(255,40,50,${(this.red * 0.4).toFixed(2)})` : `rgba(255,255,255,${(this.white * 0.6).toFixed(2)})`; g.fillRect(0, 0, W, H); }
+      this.red = Math.max(0, this.red - dt); this.white = Math.max(0, this.white - dt); if (this.red > 0 || this.white > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = this.red > 0 ? `rgba(255,40,50,${(this.red * 0.4).toFixed(2)})` : `rgba(255,255,255,${(this.white * 0.6).toFixed(2)})`; g.fillRect(0, 0, this.cv.width, this.cv.height); }
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
     /** What the world does of its own. */

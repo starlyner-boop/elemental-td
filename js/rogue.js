@@ -5,7 +5,7 @@
   const TD = root.TD, cfg = k => root.CONFIG[k].value;
 
   TD.ROGUE = {
-    cols: 12, rows: 7, cell: 80, start: 6, rounds: 24, act: 8, holes: 6, pads: 3, most: 46, // most: cells the circuit may reach past the last round
+    cols: 18, rows: 10, cell: 80, start: 6, act: 8, ahead: 24, holes: 14, pads: 3, most: 110, // act: rounds in a tier (a "palier"); ahead: cells always kept free for the circuit; most: its longest
     // What a cell of the circuit may bring when it is added. w: how often; from: first round after which it may show.
     nodes: {
       plan: { nom: 'Plan', txt: 'Une tour nouvelle, à choisir parmi trois', w: 3, c: '#6cf0ff', pic: 'plan' },
@@ -16,7 +16,7 @@
       elite: { nom: 'Élite', txt: 'La prochaine manche est plus dure, et rapporte une relique rare', w: 2, c: '#ff5a4a', pic: 'crown', from: 3 },
       terrain: { nom: 'Terrain', txt: 'Deux cases amplifiées apparaissent près du circuit', w: 1.6, c: '#c08cff', pic: 'grid', from: 2 },
     },
-    prime: [55, 9], soin: 8, elite: 1.5, pass: 35, late: [1.12, 0.035], // elite: health of an elite round; pass: coins for leaving an offer; late: more health per round past the last, and more of it each time
+    prime: [55, 9], soin: 8, elite: 1.5, pass: 35, // elite: health of an elite round; pass: coins for leaving an offer
     // Two towers and a relic to start with. echo: price in the lab, 0 when it is there from the first day.
     kits: {
       pression: { nom: 'Pression', plans: ['lance', 'mortier'], relic: 'lentille', echo: 0 },
@@ -42,7 +42,7 @@
       condensateur: { nom: 'Condensateur', txt: 'Pouvoirs prêts 35 % plus vite', r: 0, cd: 0.65, pic: 'surcharge' },
       chasseur: { nom: 'Chasseur de primes', txt: 'Les ennemis donnent 20 % de pièces en plus', r: 0, coins: 1.2, pic: 'sac' },
       atelier: { nom: 'Atelier mobile', txt: 'Améliorations 15 % moins chères', r: 0, up: 0.85, pic: 'up' },
-      voisin: { nom: 'Essaim', txt: '+7 % de dégâts par tour sur les huit cases autour', r: 0, near: 0.07, pic: 'essaim' },
+      voisin: { nom: 'Essaim', txt: '+12 % de dégâts par tour sur les huit cases autour', r: 0, near: 0.12, pic: 'essaim' },
       solitaire: { nom: 'Ermite', txt: '+55 % de dégâts pour une tour sans voisine', r: 0, alone: 1.55, pic: 'seul' },
       coude: { nom: 'Angle mort', txt: '+30 % de dégâts près de trois cases du circuit ou plus', r: 0, bend: [3, 1.3], pic: 'coude' },
       portail: { nom: 'Comité d’accueil', txt: '+45 % de dégâts à deux cases du portail', r: 0, gate: [2, 1.45], pic: 'portail' },
@@ -70,28 +70,35 @@
     // After a boss the enemy changes too, for good: one of three, chosen by the player.
     mutations: {
       vif: { nom: 'Accélération', txt: 'Ennemis 12 % plus rapides', speed: 1.12 }, dense: { nom: 'Densité', txt: 'Ennemis 18 % plus résistants', hp: 1.18 }, bouclier: { nom: 'Boucliers', txt: 'Les petits ennemis ont un bouclier', shield: 0.3 },
-      nombre: { nom: 'Prolifération', txt: 'Un quart d’ennemis en plus', more: 1.25 }, orage: { nom: 'Interférences', txt: 'Une tour s’éteint 2,5 s toutes les 9 s', bolt: 9 }, taxe: { nom: 'Pénurie', txt: 'Tours et améliorations 15 % plus chères', tax: 1.15 }, percee: { nom: 'Percée', txt: 'Chaque ennemi qui passe coûte une vie de plus', leak: 1 },
+      nombre: { nom: 'Prolifération', txt: 'Un quart d’ennemis en plus', more: 1.25 }, orage: { nom: 'Interférences', txt: 'Une tour s’éteint 2,5 s toutes les 15 s', bolt: 15 }, taxe: { nom: 'Pénurie', txt: 'Tours et améliorations 15 % plus chères', tax: 1.15 }, percee: { nom: 'Percée', txt: 'Chaque ennemi qui passe coûte une vie de plus', leak: 1 },
     },
-    // The boss of each act, one of these. hp: what its health is worth before the round's own growth.
+    // The boss that closes each tier, one of these, then the three rows again with the health of the last. hp: before the round's own growth.
     bosses: [{ of: ['phenix', 'leviathan'], hp: 620 }, { of: ['manta', 'leviathan', 'phenix'], hp: 1150 }, { of: ['avatar'], hp: 1900 }],
     // Lasting upgrades bought with echoes. cost: of each level.
     lab: {
       reserve: { nom: 'Réserve', txt: '+30 pièces au départ', v: 30, cost: [8, 16, 28] }, coque: { nom: 'Coque', txt: '+4 vies au départ', v: 4, cost: [8, 16, 28] },
       relance: { nom: 'Relance', txt: '+1 relance des choix', v: 1, cost: [12, 24] }, antenne: { nom: 'Antenne', txt: 'Une case de plus où prolonger le circuit', v: 1, cost: [30] },
     },
-    wake: { most: 8, hp: 0.2, lives: 2, echo: 0.25 }, // each level of awakening: more health, fewer lives, more echoes
-    echo: { round: 1, boss: 6, win: 25 },
+    wake: { most: 8, at: 3, hp: 0.2, lives: 2, echo: 0.25 }, // each level of awakening: more health, fewer lives, more echoes; at: the tier that opens the next one
+    echo: { round: 1, tier: 7 }, // tier: times 1 for the first tier, 2 for the second and so on
   };
   const R = TD.ROGUE, ELS = () => Object.keys(TD.ELEMENTS);
+
+  /** A run kept from before the large map (12 cells by 7): the same board, set in the middle of today's. */
+  function widen(d) {
+    const X = (R.cols - 12) / 2 | 0, Y = (R.rows - 7) / 2 | 0, c = i => i % 12 + X + ((i / 12 | 0) + Y) * R.cols, x = X * R.cell, y = Y * R.cell, b = d.board, hole = b.holes.map(c);
+    return Object.assign({}, d, { board: { cols: R.cols, rows: R.rows, cells: b.cells.map(c), holes: hole, future: b.future.map(c), pads: b.pads.map(p => [p[0] + x, p[1] + y, p[2]]) }, towers: d.towers.map(t => { const a = [...t]; a[1] += x; a[2] += y; return a; }), hero: d.hero ? [d.hero[0] + x, d.hero[1] + y, ...d.hero.slice(2)] : d.hero, grow: d.grow ? d.grow.map(o => Object.assign({}, o, { cell: c(o.cell), way: o.way.map(c) })) : d.grow });
+  }
 
   class Rogue extends TD.Sim {
     /** opts: seed, wake (0 to R.wake.most), lab { reserve, coque... }, open: ids of kits and relics unlocked, hero, fx. */
     constructor(opts = {}) {
-      super({ map: 'evo', seed: opts.seed, fx: opts.fx, diff: 'normal', board: opts.board });
+      super({ map: 'evo', seed: opts.seed, fx: opts.fx, diff: 'normal', board: opts.board, endless: true });
       this.air = this.roads; // flyers follow the circuit here: a straight line would be far too short
-      this.rogue = true; this.given = 0; this.wake = Math.min(R.wake.most, opts.wake || 0); this.lab = Object.assign({}, opts.lab); this.open = [...(opts.open || [])]; this.heroLater = TD.HEROES[opts.hero] ? opts.hero : 'rocco';
+      this.rogue = true; this.given = 0; this.held = 0; // held: rounds passed
+      this.wake = Math.min(R.wake.most, opts.wake || 0); this.lab = Object.assign({}, opts.lab); this.open = [...(opts.open || [])]; this.heroLater = TD.HEROES[opts.hero] ? opts.hero : 'rocco';
       this.money = cfg('evoMoney') + this.perk('reserve'); this.lives = this.maxLives = Math.max(8, cfg('evoLives') + this.perk('coque') - this.wake * R.wake.lives); this.rolls = 1 + this.perk('relance');
-      this.plans = []; this.modules = {}; this.relics = []; this.mutations = []; this.powers = ['meteore']; this.grow = null; this.elite = false; this.defs = {}; this.bosses = 0; this.pullT = 0; this.looped = 0; this.saves = 0;
+      this.plans = []; this.modules = {}; this.relics = []; this.mutations = []; this.powers = ['meteore']; this.grow = null; this.elite = false; this.defs = {}; this.pullT = 0; this.looped = 0; this.saves = 0;
       this.offers = opts.board ? [] : [{ kind: 'kit', list: this.draw(Object.keys(R.kits).filter(k => this.has(R.kits[k], k)), 3) }];
       this.saved = opts.board ? null : this.snapshot();
     }
@@ -106,10 +113,10 @@
       this.towers = []; this.seed = opts.seed || 1; const map = { nom: 'Rogue Evolution', theme: 'evo', size: [G.cols * G.cell, G.rows * G.cell], grid: G, pads: [], rocks: [] }; this.map = map;
       if (opts.board) { const b = opts.board; this.cells = [...b.cells]; this.holes = [...b.holes]; this.future = [...b.future]; map.pads = b.pads.map(p => [...p]); }
       else for (let tries = 0; ; tries++) {
-        const c = 4 + Math.floor(this.rng() * 4) + G.cols * (2 + Math.floor(this.rng() * 3)), all = [c]; let i = c; this.holes = [];
+        const c = (G.cols / 2 | 0) - 2 + Math.floor(this.rng() * 4) + G.cols * ((G.rows / 2 | 0) - 1 + Math.floor(this.rng() * 3)), all = [c]; let i = c; this.holes = [];
         while (all.length < R.start) { const L = this.nb[i].filter(j => !all.includes(j)); if (!L.length) break; i = L[Math.floor(this.rng() * L.length)]; all.push(i); } if (all.length < R.start) continue;
         this.cells = all.reverse(); const free = [...Array(n).keys()].filter(j => !all.includes(j) && !this.nb[c].includes(j)); while (this.holes.length < R.holes) { const j = free.splice(Math.floor(this.rng() * free.length), 1)[0]; this.holes.push(j); }
-        const w = this.trail(this.cells[0], R.rounds - 1); if (!w && tries < 60) continue; this.future = w || [];
+        const w = this.trail(this.cells[0], R.ahead); if (!w && tries < 60) continue; this.future = w || [];
         const near = [...Array(n).keys()].filter(j => !all.includes(j) && !this.holes.includes(j) && !this.future.includes(j) && all.some(q => this.gap(q, j) <= 2)); for (let k = 0; k < R.pads && near.length; k++) map.pads.push([...this.at(near.splice(Math.floor(this.rng() * near.length), 1)[0]), Object.keys(TD.PADS)[k % 3]]); if (map.pads.length < R.pads && tries < 60) { map.pads = []; continue; }
         break;
       }
@@ -123,11 +130,11 @@
     line() { const P = this.cells.map(i => this.at(i)); return P.filter((p, i) => !i || i === P.length - 1 || (P[i - 1][0] !== P[i + 1][0] && P[i - 1][1] !== P[i + 1][1])); }
     /** What stands on a cell: 'chemin', 'obstacle', 'tour' or null. */
     busy(i) { if (this.cells.includes(i)) return 'chemin'; if (this.holes.includes(i)) return 'obstacle'; return this.towers.some(t => this.cellAt(t.x, t.y) === i) ? 'tour' : null; }
-    /** Rounds left in which the circuit must be able to grow. */
-    get ahead() { return Math.max(0, R.start + R.rounds - 1 - this.cells.length); }
+    /** Rounds in which the circuit is sure to be able to grow. */
+    get ahead() { return this.future.length; }
     /** A way of n free cells leaving a cell, or null when none is found quickly. also: a cell to keep out of it. */
     trail(from, n, also = -1) {
-      if (n <= 0) return []; const used = this.nb.map((_, i) => i === also || !!this.busy(i)), out = [], nb = this.nb; let left = 2500; used[from] = true;
+      if (n <= 0) return []; const used = this.nb.map((_, i) => i === also || !!this.busy(i)), out = [], nb = this.nb; let left = 700; used[from] = true;
       const room = i => { const seen = new Set([i]), S = [i]; while (S.length) for (const j of nb[S.pop()]) if (!used[j] && !seen.has(j)) { seen.add(j); S.push(j); } return seen.size - 1; }, exits = i => nb[i].filter(j => !used[j]).length;
       const go = (i, n) => { if (!n) return true; if (--left < 0 || room(i) < n) return false; for (const j of nb[i].filter(j => !used[j]).sort((a, b) => exits(a) - exits(b))) { used[j] = true; out.push(j); if (go(j, n - 1)) return true; used[j] = false; out.pop(); if (left < 0) return false; } return false; };
       return go(from, n) ? out : null;
@@ -138,9 +145,18 @@
     snap(x, y) { const i = this.cellAt(x, y); if (i < 0) return { x, y }; const [a, b] = this.at(i); return { x: a, y: b }; }
     /** After a tower was set down: the cells kept for the circuit move out of its way. */
     settle(x, y, t) { const i = this.cellAt(x, y); if (t && this.future.includes(i)) this.future = this.ways[i] || this.trail(this.cells[0], this.ahead) || []; this.kept = null; return t; }
-    build(k, x, y) { if (!this.plans.includes(k)) return null; const s = this.snap(x, y); if (this.canPlace(s.x, s.y)) return null; return this.settle(s.x, s.y, super.build(k, s.x, s.y)); }
+    /** Rounds passed, in tiers: 0 before the first boss falls. */
+    get tier() { return Math.floor(this.held / R.act); }
+    /** Towers that may stand at once, the guardian aside: one more at each tier. */
+    get slots() { return Math.min(cfg('evoSlotMost'), cfg('evoSlots') + this.tier); }
+    get placed() { return this.towers.filter(t => !t.def.hero).length; }
+    get full() { return this.placed >= this.slots; }
+    build(k, x, y) { if (!this.plans.includes(k) || this.full) return null; const s = this.snap(x, y); if (this.canPlace(s.x, s.y)) return null; return this.settle(s.x, s.y, super.build(k, s.x, s.y)); }
     placeHero(x, y) { const s = this.snap(x, y); if (this.canPlace(s.x, s.y)) return null; return this.settle(s.x, s.y, super.placeHero(s.x, s.y)); }
     sell(t) { super.sell(t); this.kept = null; }
+    /** Here mastery has no last level: each one doubles the damage again, for a higher price. t.top counts them. */
+    upgradeCost(t) { return t.top && !t.def.hero ? Math.round(this.cost(t.k) * this.gif('up') * cfg('upCostTop') * cfg('evoTopStep') ** t.top / 5) * 5 : super.upgradeCost(t); }
+    upgrade(t, spec) { const n = +t.top || 0, was = t.spec; if (!super.upgrade(t, spec)) return false; if (was != null) { t.top = n + 1; this.refresh(); } return true; }
     sellValue(t) { return this.relics.includes('recyclage') ? t.paid : super.sellValue(t); }
     /** Rates the cells for a tower held over the grid. */
     view(k, x, y) {
@@ -151,19 +167,19 @@
     // ---- Between two rounds: the circuit grows, then what it brought is chosen
     /** Called by Sim at the end of a round, before the run is saved. */
     drawGift() {
-      const n = this.wave, F = this.rule('rent'), P = this.rule('plate'); if (F) this.money += Math.min(F[1], Math.floor(this.money * F[0])); if (P) this.lives = Math.min(this.maxLives, this.lives + P[1]);
-      this.looped = 0; if (n >= this.total) { this.bosses++; return; }
-      if (n % R.act === 0) { this.bosses++; if (!this.heroK) { this.heroK = this.heroLater; this.offers.push({ kind: 'garde', list: [this.heroK] }); } this.offers.push({ kind: 'relique', rare: 1, list: this.relicsFor(1) }); if (n < R.rounds || this.endless) this.offers.push({ kind: 'mutation', list: this.draw(Object.keys(R.mutations).filter(k => !this.mutations.includes(k)), 3) }); }
+      const n = this.held = this.wave, F = this.rule('rent'), P = this.rule('plate'); if (F) this.money += Math.min(F[1], Math.floor(this.money * F[0])); if (P) this.lives = Math.min(this.maxLives, this.lives + P[1]);
+      this.looped = 0;
+      if (n % R.act === 0) { const [x, y] = this.at(this.cells[this.cells.length - 1]), echo = Math.max(0, this.echoes - this.given); this.given += echo; this.emit('tier', { n: this.tier, echo, x, y }); if (!this.heroK) { this.heroK = this.heroLater; this.offers.push({ kind: 'garde', list: [this.heroK] }); } this.offers.push({ kind: 'relique', rare: 1, list: this.relicsFor(1) }); this.offers.push({ kind: 'mutation', list: this.draw(Object.keys(R.mutations).filter(k => !this.mutations.includes(k)), 3) }); }
       if (this.elite) { this.elite = false; this.offers.push({ kind: 'relique', rare: 1, list: this.relicsFor(1) }); } this.offers = this.offers.filter(o => o.list.length); this.openGrow(); this.make(n + 1);
     }
     /** The cells the circuit may take next, each with what it brings. */
     openGrow() {
       const g = this.cells[0], most = 2 + this.perk('antenne'), free = this.nb[g].filter(i => !this.busy(i)), ok = []; if (this.cells.length >= R.most || !free.length) { this.grow = null; this.money += R.prime[0]; this.emit('full', {}); return; }
-      if (this.ahead > 1) for (const i of [...new Set([this.future[0], ...this.draw(free, 4)])]) { if (i == null || ok.length >= most) continue; const way = i === this.future[0] ? this.future.slice(1) : this.trail(i, this.ahead - 1, g); if (way) ok.push({ cell: i, way }); }
-      else for (const i of this.draw(free, most)) ok.push({ cell: i, way: [] });
+      for (const n of [R.ahead, R.ahead / 2]) if (this.future.length < n) { const w = this.trail(g, n); if (w) { this.future = w; break; } } // look further, as the circuit goes
+      const n = Math.max(0, this.future.length - 1); for (const i of [...new Set([this.future[0], ...this.draw(free, 4)])]) { if (i == null || ok.length >= most) continue; const way = i === this.future[0] ? this.future.slice(1) : n ? this.trail(i, n, g) : []; if (way) ok.push({ cell: i, way }); }
       const kinds = this.draw(Object.keys(R.nodes).filter(k => this.may(k)), ok.length, k => R.nodes[k].w * (k === 'plan' && this.plans.length < 4 ? 1.9 : k === 'soin' && this.lives < this.maxLives * 0.6 ? 2.5 : 1)); this.grow = ok.map((o, i) => Object.assign(o, { kind: kinds[i] }));
     }
-    may(k) { const n = this.wave; return !(n < (R.nodes[k].from || 0)) && !(k === 'plan' && this.plans.length > 7) && !(k === 'soin' && this.lives >= this.maxLives) && !(k === 'elite' && ((n + 1) % R.act === 0 || n + 1 >= this.total)) && !(k === 'terrain' && this.map.pads.length > 8); }
+    may(k) { const n = this.wave; return !(n < (R.nodes[k].from || 0)) && !(k === 'plan' && this.plans.length > 7) && !(k === 'soin' && this.lives >= this.maxLives) && !(k === 'elite' && (n + 1) % R.act === 0) && !(k === 'terrain' && this.map.pads.length > 8); }
     /** How much a cell of coins or of lives gives now. */
     gain(k) { return k === 'prime' ? R.prime[0] + R.prime[1] * this.wave : R.soin; }
     nodeName(o) { return o.kind === 'prime' ? '+' + this.gain('prime') : o.kind === 'soin' ? `+${this.gain('soin')} vies` : R.nodes[o.kind].nom; }
@@ -198,7 +214,7 @@
     reroll() { const o = this.offers[0]; if (!o || !this.rolls || o.kind === 'garde' || o.kind === 'kit') return false; this.rolls--; o.list = o.kind === 'plan' ? this.plansFor() : o.kind === 'module' ? this.modulesFor() : o.kind === 'relique' ? this.relicsFor(o.rare || 0) : this.draw(Object.keys(R.mutations).filter(k => !this.mutations.includes(k)), 3); this.saved = this.snapshot(); return true; }
 
     // ---- The rounds
-    get total() { return this.endless ? Infinity : R.rounds; }
+    get total() { return Infinity; }
     far(n) { return n; }
     waveDef(n) { return this.defs && this.defs[n] || null; }
     canCall() { return false; }
@@ -212,24 +228,23 @@
       const kind = (e, f) => K.find(k => T[k].el === e && f(T[k])), a = this.rng() < [0.85, 0.62, 0.5][act] ? one(mine) : one(ELS()), b = one(ELS().filter(e => e !== a)), out = []; let B = (cfg('evoWave') + cfg('evoWaveStep') * (n - 1)) * this.rule_('more', 1);
       const boss = n % R.act === 0, put = (k, share, at) => { if (!k) return; const d = T[k], big = d.hp > 95, hp = d.hp * (1 + (d.shield || 0)) * (d.shell ? 1.9 : 1) * (d.split ? 1.3 : 1); let c = Math.max(big ? 1 : 3, Math.round(B * share / hp)); if (d.twin) c += c % 2; c = Math.min(c, big ? 14 : 34); out.push([k, c, d.twin ? 0.5 : Math.max(big ? 1.1 : 0.32, (big ? 3.2 : d.fly ? 1.5 : 0.95) - n * (big ? 0.08 : 0.028)), at]); };
       const small = e => kind(e, d => d.hp < 40 && !d.fly && !d.special && !d.boss), giant = e => kind(e, d => d.armor && !d.boss), fly = e => kind(e, d => d.fly && !d.boss), trick = e => kind(e, d => d.special);
-      if (boss) { const S = R.bosses[act], k = one(S.of.filter(q => quick || !T[q].fly)); out.push([k, 1, 1, 0]); put(small(T[k].el), 0.3, 4); put(act ? giant(b) : small(b), 0.3, 8); }
+      if (boss) { const S = R.bosses[(n / R.act - 1) % R.bosses.length], k = one(S.of.filter(q => quick || !T[q].fly)); out.push([k, 1, 1, 0]); put(small(T[k].el), 0.3, 4); put(act ? giant(b) : small(b), 0.3, 8); }
       else if (n < 3) put(small(a), 1, 0);
       else { const q = this.rng(); if (q < 0.24) { put(small(a), 0.6, 0); put(small(b), 0.45, 4); } else if (q < 0.44 && n > 4) { put(giant(a), 0.6, 0); put(small(a), 0.4, 3); } else if (q < 0.6 && quick) { put(small(a), 0.55, 0); put(fly(b), 0.4, 4); } else if (q < 0.8) { put(small(a), 0.6, 0); put(trick(this.rng() < 0.5 ? a : b), 0.4, 3); } else if (n > 6) { put(this.rng() < 0.5 ? 'pagure' : 'carabe', 0.5, 0); put(small(b), 0.45, 4); } else put(small(a), 1.1, 0); if (act > 0 && this.rng() < 0.6) put(giant(b), 0.3, 7); }
       this.defs[n] = out; return out;
     }
-    hpScale(n) { const x = Math.max(0, n - R.rounds); return cfg('evoHp') * Math.pow(cfg('evoGrowth'), n - 1) * (1 + this.wake * R.wake.hp) * this.rule_('hp', 1) * (x ? Math.pow(R.late[0], x) * (1 + x * R.late[1]) : 1); }
+    hpScale(n) { const x = Math.max(0, n - R.act * 3); return cfg('evoHp') * cfg('evoGrowth') ** (n - x - 1) * cfg('evoLate') ** x * (1 + this.wake * R.wake.hp) * this.rule_('hp', 1); }
     spawn(k, road, d = 0, wave = this.wave, gold = false) {
       const e = super.spawn(k, road, d, wave, gold); let x = 1; if (e.def.boss) x *= R.bosses[Math.min(2, Math.floor((wave - 1) / R.act))].hp / e.def.hp; if (this.elite && wave === this.wave) { x *= R.elite; e.hot = true; } if (x !== 1) { e.hp = e.max = Math.round(e.max * x); if (e.shMax) e.sh = e.shMax = Math.round(e.shMax * x); } e.at0 = this.t; return e;
     }
     bonus() { return Math.round(cfg('evoBonus') + cfg('evoBonusStep') * (this.wave - 1)); }
-    goEndless() { super.goEndless(); this.bosses--; this.drawGift(); this.saved = this.snapshot(); }
 
     // ---- What relics, modules and mutations change
     /** The value of a special rule among the relics, or undefined. */
     rule(f) { for (const k of this.relics || []) if (R.relics[k][f] != null) return R.relics[k][f]; }
     /** The product of a field over the mutations. */
     rule_(f, v) { for (const k of this.mutations || []) if (R.mutations[k][f] != null) v *= R.mutations[k][f]; return v; }
-    mod(f, usual) { if (f === 'speed') return usual * cfg('evoSpeed') * this.rule_('speed', 1); if (f === 'shield' || f === 'bolt') { for (const k of this.mutations || []) if (R.mutations[k][f]) return R.mutations[k][f]; return usual; } return usual; }
+    mod(f, usual) { if (f === 'speed') return usual * cfg('evoSpeed') * (1 + cfg('evoHaste') * this.tier) * this.rule_('speed', 1); if (f === 'shield' || f === 'bolt') { for (const k of this.mutations || []) if (R.mutations[k][f]) return R.mutations[k][f]; return usual; } return usual; }
     gif(f, t) { let v = f === 'up' ? this.rule_('tax', 1) : f === 'coins' ? cfg('evoReward') : 1; for (const k of this.relics || []) { const q = R.relics[k]; if (q[f] && typeof q[f] === 'number' && (!q.type || (t && q.type === t.def.type && !t.def.hero))) v *= q[f]; } if (t && R.modules[f]) v *= Math.pow(R.modules[f].x || 1, this.mod_(t.k, f)); return v; }
     cost(k) { return Math.round(TD.TOWERS[k].cost * this.rule_('tax', 1) * Math.pow(R.modules.prix.x, this.mod_(k, 'prix')) / 5) * 5; }
     beats(t, e) { return super.beats(t, e) || (this.relics.includes('omni') && (E => E[(E.indexOf(t.def.contre) + 1) % 4] === e.el)(ELS())); }
@@ -238,7 +253,7 @@
     mates(t) { const i = this.cellAt(t.x, t.y); return this.towers.filter(o => o !== t && this.gap(this.cellAt(o.x, o.y), i) === 1); }
     stats(t) {
       const s = super.stats(t); if (!this.relics) return s; const i = this.cellAt(t.x, t.y), L = this.relics; let q;
-      if (!t.def.hero) { const m = this.mod_(t.k, 'multi'), c = this.mod_(t.k, 'crit'); if (m && t.def.type === 'rapide') { s.multi = (s.multi || 1) + m; } if (c) { s.crit = (s.crit || 0) + c * R.modules.crit.add; s.critX = Math.max(3, s.critX || 0); } }
+      if (!t.def.hero) { s.dmg *= cfg('evoPower') * cfg('topDmg') ** Math.max(0, (t.top || 0) - 1); const m = this.mod_(t.k, 'multi'), c = this.mod_(t.k, 'crit'); if (m && t.def.type === 'rapide') { s.multi = (s.multi || 1) + m; } if (c) { s.crit = (s.crit || 0) + c * R.modules.crit.add; s.critX = Math.max(3, s.critX || 0); } }
       if (L.length) {
         const mates = this.mates(t); if ((q = this.rule('near'))) s.dmg *= 1 + q * mates.length; if ((q = this.rule('alone')) && !mates.length) s.dmg *= q;
         if ((q = this.rule('bend')) && this.cells.filter(c => this.gap(c, i) === 1).length >= q[0]) s.dmg *= q[1]; if ((q = this.rule('gate')) && this.gap(this.cells[0], i) <= q[0]) s.dmg *= q[1]; if ((q = this.rule('heart')) && this.gap(this.cells[this.cells.length - 1], i) <= q[0]) s.rate *= q[1];
@@ -278,18 +293,18 @@
       super.step(dt); const q = this.active && this.rule('pull'); if (!q || (this.pullT += dt) < q[0]) return; this.pullT = 0;
       const e = this.enemies.filter(o => !o.dead && !(o.under > 0) && !(o.down > 0) && o.d > 60 && !(o.pulled > 1)).sort((a, b) => b.d - a.d)[0]; if (e) { const x = e.x, y = e.y; e.pulled = (e.pulled || 0) + 1; e.d = Math.max(0, e.d - q[1] * this.G.cell * (e.def.boss ? 0.5 : 1)); this.place(e); this.emit('pull', { x, y, x2: e.x, y2: e.y }); }
     }
-    /** What the run is worth, win or lose. */
-    get echoes() { const n = this.over === 'win' || this.endless ? this.wave : Math.max(0, this.wave - 1), E = R.echo; return Math.round((n * E.round + this.bosses * E.boss + (this.wave >= R.rounds && this.bosses >= R.rounds / R.act ? E.win : 0)) * (1 + this.wake * R.wake.echo)); }
+    /** What the run is worth so far; each tier pays its part at once. */
+    get echoes() { const E = R.echo, p = this.tier; return Math.round((this.held * E.round + p * (p + 1) / 2 * E.tier) * (1 + this.wake * R.wake.echo)); }
 
     // ---- Kept between two rounds
     snapshot() {
-      return Object.assign(super.snapshot(), { rogue: 1, wake: this.wake, lab: this.lab, open: this.open, board: { cells: [...this.cells], holes: [...this.holes], future: [...this.future], pads: this.map.pads.map(p => [...p]) }, kit: this.kit || null, plans: [...(this.plans || [])], modules: JSON.parse(JSON.stringify(this.modules || {})), relics: [...(this.relics || [])], mutations: [...(this.mutations || [])], powers: [...(this.powers || [])],
-        offers: (this.offers || []).map(o => Object.assign({}, o, { list: [...o.list] })), grow: this.grow ? this.grow.map(o => Object.assign({}, o, { way: [...o.way] })) : null, elite: !!this.elite, defs: JSON.parse(JSON.stringify(this.defs || {})), rolls: this.rolls, bosses: this.bosses, saves: this.saves, given: this.given, heroLater: this.heroLater });
+      const o = super.snapshot(); return Object.assign(o, { rogue: 1, wake: this.wake, lab: this.lab, open: this.open, towers: this.towers.filter(t => !t.def.hero).map((t, i) => { const a = o.towers[i]; a[9] = +t.top || 0; return a; }), board: { cols: this.G.cols, rows: this.G.rows, cells: [...this.cells], holes: [...this.holes], future: [...this.future], pads: this.map.pads.map(p => [...p]) }, kit: this.kit || null, plans: [...(this.plans || [])], modules: JSON.parse(JSON.stringify(this.modules || {})), relics: [...(this.relics || [])], mutations: [...(this.mutations || [])], powers: [...(this.powers || [])],
+        offers: (this.offers || []).map(o => Object.assign({}, o, { list: [...o.list] })), grow: this.grow ? this.grow.map(o => Object.assign({}, o, { way: [...o.way] })) : null, elite: !!this.elite, defs: JSON.parse(JSON.stringify(this.defs || {})), rolls: this.rolls, saves: this.saves, given: this.given, heroLater: this.heroLater });
     }
     static restore(d, opts = {}) {
-      if (!d || !d.rogue || !d.board || !Array.isArray(d.towers) || !Array.isArray(d.offers)) return null; const s = new Rogue({ seed: d.seed, wake: d.wake, lab: d.lab, open: d.open, hero: d.heroLater, fx: opts.fx, board: d.board });
-      Object.assign(s, { seed: d.seed, t: d.t || 0, wave: d.wave, money: d.money, lives: d.lives, maxLives: d.max, kills: d.kills, golds: d.golds, reacts: d.reacts, leaks: Object.assign({}, d.leaks), endless: d.endless, kit: d.kit, plans: d.plans.filter(k => TD.TOWERS[k]), modules: d.modules, relics: d.relics.filter(k => R.relics[k]), mutations: d.mutations.filter(k => R.mutations[k]), powers: [...d.powers], offers: d.offers, grow: d.grow, elite: d.elite, defs: d.defs, rolls: d.rolls, bosses: d.bosses, saves: d.saves, given: d.given || 0, heroK: d.heroK, heroCd: d.heroCd || 0, heroOff: d.heroOff });
-      Object.assign(s.cds, d.cds); for (const [k, x, y, lvl, spec, paid, mode, dealt, kills, top] of d.towers) if (TD.TOWERS[k]) s.towers.push({ id: s.id++, k, def: TD.TOWERS[k], x, y, cd: 0.2, paid, ang: 0, kick: 0, lvl, spec, top: !!top, stun: 0, dealt, kills, mode });
+      if (!d || !d.rogue || !d.board || !Array.isArray(d.towers) || !Array.isArray(d.offers)) return null; if (!d.board.cols) d = widen(d); const s = new Rogue({ seed: d.seed, wake: d.wake, lab: d.lab, open: d.open, hero: d.heroLater, fx: opts.fx, board: d.board });
+      Object.assign(s, { seed: d.seed, t: d.t || 0, wave: d.wave, money: d.money, lives: d.lives, maxLives: d.max, kills: d.kills, golds: d.golds, reacts: d.reacts, leaks: Object.assign({}, d.leaks), held: d.wave, kit: d.kit, plans: d.plans.filter(k => TD.TOWERS[k]), modules: d.modules, relics: d.relics.filter(k => R.relics[k]), mutations: d.mutations.filter(k => R.mutations[k]), powers: [...d.powers], offers: d.offers, grow: d.grow, elite: d.elite, defs: d.defs, rolls: d.rolls, saves: d.saves, given: d.given || 0, heroK: d.heroK, heroCd: d.heroCd || 0, heroOff: d.heroOff });
+      Object.assign(s.cds, d.cds); for (const [k, x, y, lvl, spec, paid, mode, dealt, kills, top] of d.towers) if (TD.TOWERS[k]) s.towers.push({ id: s.id++, k, def: TD.TOWERS[k], x, y, cd: 0.2, paid, ang: 0, kick: 0, lvl, spec, top: +top || 0, stun: 0, dealt, kills, mode });
       if (d.hero) { const [x, y, lvl, xp, dealt, kills, mode] = d.hero; s.hero = { id: s.id++, k: s.heroK, def: TD.HEROES[s.heroK], x, y, cd: 0.2, paid: 0, ang: 0, kick: 0, lvl, xp, spec: null, stun: 0, dealt, kills, mode }; s.towers.push(s.hero); }
       s.fx.length = 0; s.refresh(); s.saved = s.snapshot(); return s;
     }
