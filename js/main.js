@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id), events = [];
   document.querySelectorAll('#rotate p').forEach(p => { p.textContent = TD.tr(p.textContent); }); for (const id of ['game', 'b-speed']) $(id).setAttribute('aria-label', TD.tr($(id).getAttribute('aria-label')));
 }
 const view = makeView(), hit = new Set(), down = new Set();
-const ui = { place: null, ghost: null, sel: null };
+const ui = { place: null, ghost: null, sel: null, pad: null }; // pad: the free base just touched, whose bonus is written on the board
 /** The 3D view, or the flat one on a device without WebGL2, when the player asked for it, or with ?view=2d. */
 function makeView() {
   let want = params.get('view'); try { want = want || JSON.parse(localStorage.getItem('elemental-td-1')).set.image; } catch { /* first visit */ }
@@ -137,7 +137,7 @@ const lastWave = t => !t.last ? null : (t.last.share < 0.05 && { absent: 'Pas so
 const ROLE = { rapide: 'Volants et boss', zone: 'Groupes et blindés' };
 function choose(k) {
   endAim();
-  ui.place = k; ui.ghost = null; ui.sel = null; showInfo();
+  ui.place = k; ui.ghost = ui.sel = ui.pad = null; showInfo();
   for (const q in cards) cards[q].classList.toggle('on', q === k);
   if (TD.HEROES[k]) tip(sim.rogue ? `Pose ${unit(k).nom} sur une case : c’est gratuit` : `Pose ${unit(k).nom} où tu veux : c'est gratuit`, false, 4); else if (k) { const d = TD.TOWERS[k]; tip(`${d.nom} : ${TYPE[d.type]}, fort contre ${TD.ELEMENTS[d.contre].nom}`, false, 4); }
 }
@@ -189,6 +189,11 @@ function endAim() { ui.spell = ui.aim = null; spellBtns.meteore.classList.remove
 // ---- Touch: tap a card then the map, or drag the card onto the map
 const toMap = (cx, cy) => { const r = $('game').getBoundingClientRect(); if (view.three) { const p = view.toMap(cx - r.left, cy - r.top); const [mw, mh] = sim.map.size || [1280, 720]; p.in = p.x >= -20 && p.x <= mw + 20 && p.y >= -20 && p.y <= mh + 25 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; return p; } return { x: (cx - r.left) / r.width * 1280, y: (cy - r.top) / r.height * 720, in: cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom }; };
 const pad = (x, y, r) => (sim.map.pads || []).find(q => Math.hypot(q[0] - x, q[1] - y) < r && !sim.canPlace(q[0], q[1])); // the free base near a point
+/** Says what a free base gives when it is touched: a sentence, and its bonus written above it. */
+function padInfo(x, y) {
+  const q = (sim.map.pads || []).find(p => Math.hypot(p[0] - x, p[1] - y) < 42 && !sim.towers.some(t => Math.hypot(t.x - p[0], t.y - p[1]) < 20)); ui.pad = q ? { x: q[0], y: q[1], k: q[2], t: 4 } : null; if (!q) return;
+  const P = TD.PADS[q[2]]; tipT = 0; tip(`${P.nom} : ${P.txt} pour la tour posée ici`, false, 4); buzz(8); // an answer to a touch does not wait behind the other messages
+}
 const LIFT = 46; // while a finger drags, the tower floats above it so it stays visible
 let drag = null;
 function dragFrom(k, ev) {
@@ -203,14 +208,14 @@ function ghostAt(cx, cy, lift) {
   if (lift) { const q = toMap(cx, cy), o = pad(q.x, q.y, 46); if (o && !pad(p.x, p.y, 40)) p = { x: o[0], y: o[1], in: true }; } // the finger on a base means that base
   if (p.in) p = Object.assign(sim.snap(p.x, p.y), { in: true });
   ui.ghost = p.in ? { x: p.x, y: p.y, kind: ui.place, why: sim.canPlace(p.x, p.y) } : null;
-  if (ui.ghost) { ui.ghost.ok = !ui.ghost.why; if (ui.ghost.ok && TD.TOWERS[ui.place]) ui.ghost.mark = sim.view(ui.place, p.x, p.y).mark; }
+  if (ui.ghost) { ui.ghost.ok = !ui.ghost.why; if (ui.ghost.ok) ui.ghost.pad = sim.padAt(p.x, p.y); if (ui.ghost.ok && TD.TOWERS[ui.place]) ui.ghost.mark = sim.view(ui.place, p.x, p.y).mark; }
 }
 $('game').addEventListener('pointerdown', ev => {
   startAudio(); if (scene !== 'play') return; ev.preventDefault();
   if (ui.place || ui.spell) { drag = { x: ev.clientX, y: ev.clientY, moved: false, touch: ev.pointerType !== 'mouse' }; ghostAt(ev.clientX, ev.clientY); return; }
   const p = toMap(ev.clientX, ev.clientY); let best = null, bd = 52; if (sim.poke(p.x, p.y)) { buzz(14); return; }
   for (const t of sim.towers) { const d = Math.hypot(t.x - p.x, t.y - 20 - p.y); if (d < bd) { bd = d; best = t; } }
-  if (!best) { let e = null, ed = 44; for (const o of sim.enemies) { const d = Math.hypot(o.x - p.x, o.y - (o.def.fly ? TD.SKY : o.r * 0.6) - p.y) - o.r * 0.6; if (d < ed) { ed = d; e = o; } } if (e) foeSheet(e.k); }
+  if (!best) { let e = null, ed = 44; for (const o of sim.enemies) { const d = Math.hypot(o.x - p.x, o.y - (o.def.fly ? TD.SKY : o.r * 0.6) - p.y) - o.r * 0.6; if (d < ed) { ed = d; e = o; } } if (e) foeSheet(e.k); else padInfo(p.x, p.y); } else ui.pad = null;
   ui.sel = best === ui.sel ? null : best; showInfo();
 });
 addEventListener('pointermove', ev => {
@@ -379,7 +384,7 @@ function stepDemo() { demo.lives = demo.maxLives; if (!demo.active) demo.startWa
 const IMAGES = { auto: 'Auto', legere: 'Légère', '2d': 'Plan 2D' };
 function applySet() { snd.music = store.set.musique; snd.sfx = store.set.sons; auto = store.set.auto; speed = store.set.speed; view.symbols = store.set.symboles; view.still = !store.set.secousses; snd.apply(); }
 function resume() { const s = TD.Sim.restore(store.run, { fx: true, hero: heroId() }); if (!s) { store.run = null; persist(); go('title'); return; } mapId = s.mapId; diffId = s.diffId; day = s.day; if (!day) store.quick = s.quick; newGame(s); go('play'); if (s.moved) tip('La carte a changé : tes tours sont remboursées, replace-les !', false, 5); }
-function newGame(from) { won = []; setTimeout(() => { snd.span = (sim.map.size || [1280])[0]; }); if (!from && evo) from = evoNew(); evo = !!from && !!from.rogue; sim = from || new TD.Sim({ map: mapId, diff: diffId, seed: Number(params.get('seed')) || CONFIG.seed, fx: true, talents: store.tal, day, quick: quickOn(), hero: heroId() }); if (!view.three) $('game').style.transform = sim.map.size ? `scale(${720 / sim.map.size[1]})` : ''; if (!view.show) { view.setMap(sim); if (view.three) view.fly(); } ui.sel = ui.place = ui.ghost = null; bossSeen = 0; hudKey = nextKey = ''; buildHero(); showInfo(); foeT = 0; $('foe').classList.remove('on'); }
+function newGame(from) { won = []; setTimeout(() => { snd.span = (sim.map.size || [1280])[0]; }); if (!from && evo) from = evoNew(); evo = !!from && !!from.rogue; sim = from || new TD.Sim({ map: mapId, diff: diffId, seed: Number(params.get('seed')) || CONFIG.seed, fx: true, talents: store.tal, day, quick: quickOn(), hero: heroId() }); if (!view.three) $('game').style.transform = sim.map.size ? `scale(${720 / sim.map.size[1]})` : ''; if (!view.show) { view.setMap(sim); if (view.three) view.fly(); } ui.sel = ui.place = ui.ghost = ui.pad = null; bossSeen = 0; hudKey = nextKey = ''; buildHero(); showInfo(); foeT = 0; $('foe').classList.remove('on'); }
 /** Whether new games are quick ones; the first game teaches, so it is a long one. */
 function quickOn() { return !!store.quick && store.tuto >= TUTO.length; }
 function quickCard() { const on = quickOn(); return el('button', { className: 'map quick' + (on ? ' on' : ''), onclick: () => { startAudio(); store.quick = !on; persist(); go('maps'); } }, icon(ICONS.sablier(), 40), el('span', { className: 'mt' }, el('span', { textContent: 'Partie rapide' }), el('small', { textContent: on ? 'Activée : 15 vagues' : '15 vagues, environ 8 minutes' }))); }
@@ -514,6 +519,7 @@ function drawFrame(dt = STEP) {
   if (B && B.id !== bossSeen && B.d > 95 && scene === 'play') { bossSeen = B.id; snd.on({ k: 'boss' }); $('stage').classList.add('cine'); setTimeout(() => $('stage').classList.remove('cine'), 2600); $('banner').textContent = B.def.nom; replay($('banner'), 'on'); if ((store.bossTips || 0) < 2) { store.bossTips = (store.bossTips || 0) + 1; persist(); setTimeout(() => { if (scene === 'play') tip('Un boss ! Tes tours rapides lui font bien plus mal que tes tours de zone', false, 5); }, 2700); } }
   if (B) { $('boss').firstChild.textContent = B.def.nom; const b = $('boss').querySelector('b'); b.style.width = Math.max(0, B.hp / B.max * 100) + '%'; b.style.background = TD.ELEMENTS[B.el].c; }
   if (foeT > 0 && scene === 'play' && (foeT -= dt) <= 0) $('foe').classList.remove('on');
+  if (ui.pad && (ui.pad.t -= dt) <= 0) ui.pad = null;
   if (tipT > 0 && (tipT -= dt) <= 0) { $('tip').className = ''; if (tips.length) { const [s, n] = tips.shift(); tip(s, false, n); } }
 }
 if (store.tuto == null) store.tuto = Object.keys(store.best).length ? TUTO.length : 0; // players from before the tutorial skip it

@@ -58,7 +58,7 @@
     'touche-le pendant une vague, il aspire et retient tout le monde, sauf les boss': 'tap it during a wave, it drags everyone in and holds them, except bosses',
     'Cratère': 'Crater', 'plein, il pleut du feu si tu le touches ; sinon il crache sur tes tours': 'when full, tap it to rain fire; otherwise it spits on your towers',
     // Bases, maps, spells, talents, difficulties, the day's twists
-    'Socle de force': 'Power base', '+50 % de dégâts': '+50% damage', 'Socle de vent': 'Wind base', '+40 % de cadence': '+40% fire rate', 'Socle de vue': 'Sight base', '+40 % de portée': '+40% range',
+    'Socle de force': 'Power base', '+50 % de dégâts': '+50% damage', 'Socle de vitesse': 'Speed base', '+40 % de vitesse de tir': '+40% fire rate', 'Socle de portée': 'Range base', '{} : {} pour la tour posée ici': '{}: {} for the tower placed here', '+40 % de portée': '+40% range',
     
     'Météorite': 'Meteorite', 'Touche la carte : gros dégâts, tous éléments': 'Tap the map: heavy damage, every element', 'Sablier': 'Hourglass', 'Ralentit tous les ennemis': 'Slows every enemy', 'Surcharge': 'Overcharge', 'Toutes les tours tirent plus vite': 'Every tower shoots faster',
     'pièces au départ': 'coins at the start', 'Remparts': 'Ramparts', 'vies au départ': 'lives at the start', 'Arsenal': 'Arsenal', 'sur le prix des tours': 'on tower prices', 'Alchimie': 'Alchemy', 'sur les réactions': 'on reactions', 'Butin': 'Loot', 'pièces par ennemi': 'coins per enemy',

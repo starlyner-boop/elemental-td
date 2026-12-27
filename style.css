@@ -31,7 +31,7 @@ button:disabled { color: var(--dim); opacity: .6; cursor: default; }
 /* One slim ribbon at the top says everything: never a window over the fight */
 #ribbon { position: absolute; z-index: 3; top: calc(8px + var(--st)); left: 50%; pointer-events: none; display: grid; justify-items: center; transform: translateX(-50%); max-width: 60vw; }
 #ribbon > * { grid-area: 1/1; background: var(--pane); border: 1px solid var(--line); border-radius: 3px; padding: 6px 14px; line-height: 1.2; opacity: 0; transform: translateY(-8px); transition: opacity .16s, transform .16s; visibility: hidden; }
-#ribbon > .on { opacity: 1; transform: none; visibility: visible; } #tip { text-align: center; align-self: start; } #tip.bad { border-color: var(--bad); color: #ffc4bd; background: rgba(42,10,14,.9); }
+#ribbon > .on { opacity: 1; transform: none; visibility: visible; } #tip { text-align: center; text-wrap: balance; align-self: start; } #tip.bad { border-color: var(--bad); color: #ffc4bd; background: rgba(42,10,14,.9); }
 #foe { display: flex; align-items: center; gap: 10px; padding: 3px 12px 3px 6px; font-size: calc(var(--f) * .94); } #foe p { margin: 0; } #foe p + p { color: var(--dim); } #foe .vs { display: flex; align-items: center; white-space: nowrap; border-left: 1px solid var(--line); padding-left: 8px; }
 #hint { display: flex; align-items: center; gap: 12px; border-color: #fff !important; } #hint button { pointer-events: auto; min-height: 30px; padding: 2px 10px; font-size: calc(var(--f) * .88); }
 #ribbon:has(#hint.on) > :not(#hint), #ribbon:has(#tip.on) > #foe { opacity: 0; }

@@ -20,7 +20,7 @@ function evoNext() {
 /** What the game's events mean for this mode. */
 function evoEvent(ev) {
   if (ev.k === 'pick' && ev.what === 'garde') buildHero(); if (ev.k === 'pick') hudKey = nextKey = '';
-  if (ev.k === 'grow') buzz(24); if (ev.k === 'again') buzz(200); if (ev.k === 'full') tip('Le circuit ne peut plus grandir : des pièces à la place', false, 3);
+  if (ev.k === 'grow') { buzz(24); ui.pad = null; } if (ev.k === 'again') buzz(200); if (ev.k === 'full') tip('Le circuit ne peut plus grandir : des pièces à la place', false, 3);
   if (ev.k === 'clear' && sim.grow && EVO.tip < 3) { EVO.tip++; setTimeout(() => { if (scene === 'play' && sim.grow) tip('Touche une case qui brille : le circuit y passera, et ce qu’elle porte est à toi', false, 6); }, 1700); }
 }
 /** The modules of a type of tower, in one line of its sheet. */

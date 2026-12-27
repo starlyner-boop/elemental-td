@@ -125,8 +125,8 @@
   // pads: [x, y, kind], old stone bases that strengthen the tower standing on them.
   TD.PADS = {
     force: { nom: 'Socle de force', txt: '+50 % de dégâts', dmg: 1.5, c: '#f0702a' },
-    vite: { nom: 'Socle de vent', txt: '+40 % de cadence', rate: 1.4, c: '#48c878' },
-    portee: { nom: 'Socle de vue', txt: '+40 % de portée', range: 1.4, c: '#4c8cec' },
+    vite: { nom: 'Socle de vitesse', txt: '+40 % de vitesse de tir', rate: 1.4, c: '#48c878' },
+    portee: { nom: 'Socle de portée', txt: '+40 % de portée', range: 1.4, c: '#4c8cec' },
   };
   TD.MAPS = {
     prairie: {
