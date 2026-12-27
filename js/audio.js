@@ -1,5 +1,5 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// Sound, all synthesised: chip music (original tunes, one pair per map) and effects. Starts on the first touch.
+// Sound, all synthesised: dark electronic music (original tunes, one pair per map) and effects. Starts on the first touch.
 (function (root) {
   const TD = root.TD; let pan = null, tune = 1,  ac = null, master, mus, fxg, room, echo, noiseBuf, waves, mode = null, bar = 0, nextT = 0, last = {};
   const A = TD.audio = { music: true, sfx: true, muted: false, danger: false };
@@ -28,7 +28,7 @@
   A.apply = () => { if (!ac) return; master.gain.value = A.muted ? 0 : vol(); mus.gain.value = A.music ? 0.6 : 0; fxg.gain.value = A.sfx ? 3 : 0; };
   A.sleep = on => { if (ac && ac.suspend) on ? ac.suspend() : ac.resume(); };
   function voice(out, f, t, dur, type, v, slide = 0, vib = 0) {
-    if (out === fxg) v *= 0.6;
+    if (out === fxg) { v *= 0.6; if (typeof type === 'number') { type = 'triangle'; v *= 1.5; } } // the effects ring like glass, not like a toy
     const o = ac.createOscillator(), g = ac.createGain(); if (typeof type === 'number') o.setPeriodicWave(waves[type]); else o.type = type;
     o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + dur);
     if (vib) for (let q = t + 0.18; q < t + dur; q += 0.045) o.frequency.linearRampToValueAtTime(f * (Math.round((q - t) / 0.045) % 2 ? 1 + vib : 1 - vib), q);
@@ -58,29 +58,38 @@
     volcan: { bpm: 96, root: 50, scale: PHR, lead: 0.125, arp: '0121', drum: 4, a: P('0 7---8-7-|0 4-----..|5 7-5-4---|1 5---3---|0 7---9-8-|5 7---5---|1 8-5-3-1-|0 0-----..'), b: P('3 a---9-7-|0 9---7---|5 7-9-b---|6 a---8---|3 7-a-9-7-|0 b---9---|1 8---5---|0 7-----..') },
     volcanX: { bpm: 150, root: 50, scale: PHR, lead: 0.125, arp: '0101', drum: 3, a: P('0 7.0.7.8.|0 9.7.4...|1 8.1.8.9.|0 7---4.2.|0 7.7.9.b.|5 9-7.5...|1 8.5.3.1.|0 0---7---'), b: P('5 9.7.9.b.|6 a-8.6...|0 b.9.7.9.|1 8---5...|3 a.a.9.7.|0 9.7.4.7.|1 5.8.a.8.|6 6---8---') },
     boss: { bpm: 158, root: 52, scale: MIN, lead: 0.125, arp: '0202', drum: 3, a: P('0 0.0.7.6.|1 5.5.4.2.|0 0.0.7.8.|6 9-8.6...|5 7.5.4.5.|4 6.4.1.4.|0 0.2.4.7.|4 6---4---'), b: P('0 9.9.b.9.|5 7.7.9.7.|6 8.8.a.8.|0 9---7...|3 a.7.5.7.|0 9.7.4.7.|1 8.5.3.5.|4 6---8---') },
+    evo: { bpm: 100, root: 50, scale: MIN, lead: 0.5, arp: '0213', drum: 4, bell: true, a: P('0 4---2---|5 5-4-2---|3 5---7---|4 6---4---|0 7---4---|5 9-7-5---|3 7---5-4-|4 4-----..'), b: P('5 9---7---|6 8---6---|0 b-9-7---|2 6---4---|3 7---a---|0 9-7-4---|1 5---8---|4 6-----..') },
+    evoX: { bpm: 136, root: 50, scale: MIN, lead: 0.25, arp: '0231', drum: 2, bell: true, a: P('0 0.4.7.4.|0 7-6.4...|5 5.7.9.7.|6 8---6.4.|0 7.9.b.9.|3 a-9.7...|5 9.7.5.4.|4 6---8---'), b: P('5 9.7.9.b.|6 a-8.6...|0 b.9.7.4.|2 6-9.8...|3 7.a.9.7.|0 b-9.7...|1 8.5.8.a.|4 8---6---') },
   };
   const FORM = ['a', 'a', 'b', 'a'], note = c => c >= 'a' ? c.charCodeAt(0) - 87 : +c;
   const hz = m => 440 * 2 ** ((m - 69) / 12), deg = (T, d) => T.root + T.scale[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
   A.play = m => { if (m !== mode && TUNES[m]) { mode = m; bar = 0; if (ac) nextT = Math.max(nextT, ac.currentTime + 0.05); } };
-  /** Schedules one bar at time t; returns its length. */
+  /** One synthesised note: two detuned saws or a sine through a filter that opens then closes. */
+  function synth(t, f, dur, v, { type = 'sawtooth', cut = 900, open = 2, q = 2, det = 7, atk = 0.01, rel = 0.12, to = mus, wet = 0 } = {}) {
+    const g = ac.createGain(), lp = ac.createBiquadFilter(), end = t + dur; lp.type = 'lowpass'; lp.Q.value = q; try { lp.frequency.automationRate = 'k-rate'; } catch { /* an older engine: only slower */ } lp.frequency.setValueAtTime(cut, t); // k-rate: four times lighter for a phone lp.frequency.linearRampToValueAtTime(cut * open, t + Math.min(dur * 0.4, 0.12 + atk)); lp.frequency.exponentialRampToValueAtTime(Math.max(60, cut * 0.7), end + rel);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.setValueAtTime(v, Math.max(t + atk, end - 0.02)); g.gain.exponentialRampToValueAtTime(0.0006, end + rel); lp.connect(g).connect(to); if (wet) { const w = ac.createGain(); w.gain.value = wet; g.connect(w).connect(echo); }
+    for (const d of det ? [-det, det] : [0]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(t); o.stop(end + rel + 0.02); }
+  }
+  function kick(t, v) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(43, t + 0.09); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.3); o.connect(g).connect(mus); o.start(t); o.stop(t + 0.32); noise(mus, t, 0.012, v * 0.35, 3200); }
+  /** Schedules one bar at time t; returns its length. The tune is the map's; at rest it is a slow breath, in a wave the pulse comes in. */
   function playBar(T, n, t0) {
-    if (A.band) return A.band(T, n, t0); // a theme's own orchestra
-    const pass = Math.floor(n / 8) % 4, part = T[FORM[pass]], i = n % 8, [c, mel] = part[i], e = 30 / (T.bpm * (A.danger ? 1.08 : 1)), ch = [c, c + 2, c + 4, c + 7], fill = i === 7;
-    for (let k = 0; k < 8; k++) {
-      const t = t0 + k * e, m = mel[k];
-      if (m !== '.' && m !== '-') {
-        let h = 1; while (mel[k + h] === '-') h++; const d = note(m), dur = e * h * 0.94;
-        const g = voice(mus, hz(deg(T, d) + 12), t, dur, T.lead, T.lead === 0.5 ? 0.075 : 0.1, 0, h > 2 ? 0.006 : 0); g.connect(echo);
-        if (pass === 1 || pass === 3) voice(mus, hz(deg(T, d - 2) + 12), t, dur, 0.5, 0.032); // the repeat adds a second voice under the tune
-      }
-      voice(mus, hz(deg(T, ch[+T.arp[k % T.arp.length]]) + (T.bell ? 24 : 0)), t, e * (T.bell ? 1.6 : 0.6), T.bell ? 'sine' : 0.25, T.bell ? 0.04 : 0.03);
-      if (k % 2 === 0 || T.drum === 2 || T.drum === 3) voice(mus, hz(deg(T, c + (k === 6 ? 4 : 0)) - 12), t, e * 0.85, 'triangle', 0.24);
-      const D = T.drum; if (!D) { if (k === 0 && T.bpm > 94) noise(mus, t, 0.05, 0.03, 6000); continue; }
-      if (D === 4 ? k === 0 || k === 3 || k === 6 : k % 4 === 0) voice(mus, 140, t, 0.12, 'sine', 0.36, -100);
-      if (k % 4 === 2 || (fill && k > 4)) noise(mus, t, 0.1, 0.14, 1900);
-      if (D === 2 || D === 3) noise(mus, t + (k % 2 ? 0 : e / 2), 0.03, 0.05, 6500); else if (k % 2) noise(mus, t, 0.03, 0.03, 6500);
+    const pass = Math.floor(n / 8) % 4, part = T[FORM[pass]], i = n % 8, [c, mel] = part[i], e = 30 / (T.bpm * (A.danger ? 1.08 : 1)), D = T.drum, hot = D >= 2 && D !== 4, bar = e * 8, low = m => { while (m > 45) m -= 12; while (m < 33) m += 12; return m; }, b0 = low(deg(T, c));
+    // the pad: the chord, low and wide
+    if (i % 2 === 0 || hot) for (const [k, d] of [c, c + 2, c + 4].entries()) { let m = deg(T, d); while (m > 65) m -= 12; while (m < 50) m += 12; synth(t0 + k * 0.03, hz(m), bar * (hot ? 0.94 : 1.9), hot ? 0.02 : 0.028, { cut: hot ? 620 : 420, open: 1.8, q: 0.7, det: 11, atk: hot ? 0.12 : 0.9, rel: hot ? 0.2 : 1.1, wet: 0.35 }); }
+    voice(mus, hz(b0 - 12 < 28 ? b0 : b0 - 12), t0, bar * 0.96, 'sine', hot ? 0.13 : 0.17);
+    for (let k = 0; k < 16; k++) {
+      const t = t0 + k * e / 2, on = k % 2 === 0, m = on ? mel[k / 2] : '.';
+      if (hot) { // a running bass in sixteenths, louder off the beat
+        const step = [0, 0, 12, 0, 0, 7, 0, 12, 0, 0, 12, 0, 7, 0, 12, 10][k]; if (k % 4) synth(t, hz(b0 + (step === 10 ? 0 : step)), e * 0.34, k % 4 === 2 ? 0.19 : 0.13, { cut: 230 + 170 * (pass % 2) + (A.danger ? 220 : 0) + i * 22, open: 3.2, q: 7, det: 0, atk: 0.004, rel: 0.05 });
+        if (k % 4 === 0) kick(t, 0.55); if (k % 8 === 4) { noise(mus, t, 0.13, 0.13, 1700); noise(mus, t, 0.05, 0.08, 5200); } if (k % 4 === 2) noise(mus, t, 0.04, 0.045, 7200); else if (k % 2) noise(mus, t, 0.018, 0.02, 8200); if (i === 7 && k > 11) noise(mus, t, 0.07, 0.05 + (k - 11) * 0.02, 1900);
+      } else if (D) { if (k === 0 || k === 10) kick(t, 0.3); if (k === 6 || k === 14) noise(mus, t, 0.03, 0.03, 7000); }
+      // a far arpeggio, one note in two at rest
+      if (hot ? on : k % 4 === 2) { const q = [c, c + 2, c + 4, c + 7][+T.arp[(k >> 1) % T.arp.length]]; let h = deg(T, q) + (T.bell ? 12 : 0); while (h > 84) h -= 12; synth(t, hz(h), e * 0.3, hot ? 0.03 : 0.04, { type: T.bell ? 'triangle' : 'square', cut: 1500, open: 1.6, q: 1.5, det: 0, atk: 0.004, rel: 0.16, wet: 0.7 }); }
+      if (m === '.' || m === '-') continue; // the tune: a soft lead, only its longer notes at rest
+      let h = 1; while (mel[k / 2 + h] === '-') h++; if (!hot && h < 2 && k % 8) continue; let p = deg(T, note(m)); while (p > 76) p -= 12;
+      if (hot || pass) synth(t, hz(p), e * h * 0.9, hot ? 0.034 : 0.04, { type: hot ? 'sawtooth' : 'triangle', cut: hot ? 1250 : 1700, open: 1.7, q: 1.2, det: hot ? 9 : 3, atk: hot ? 0.012 : 0.05, rel: 0.2, wet: 0.55 });
     }
-    return e * 8;
+    return bar;
   }
   /** Called every frame: schedules the next bar just before it is due. */
   A.tick = () => {
@@ -155,12 +164,9 @@
     feu: (t, b) => { air(t, 0.16 * b, 0.2, 1700, 300, 0.8); }, glace: t => { for (const [d, f] of [[0, 2100], [0.03, 2800], [0.07, 2400]]) body(t + d, f, f * 0.94, 0.09, 0.06, 'triangle'); },
     vent: (t, b) => { air(t, 0.24 * b, 0.2, 700, 2800, 2.6); }, foudre: t => { for (let i = 0; i < 3; i++) air(t + i * 0.025, 0.03, 0.2, 4800, 2000, 1.2); },
   };
-  /** What a theme needs to play its own music and effects. */
-  A.kit = { voice, body, air, click, deg, hz, note, once, P, TUNES, DIE, POWER, form: FORM, now: () => ({ ac, mus, fxg, echo, room, noiseBuf, out: out() }) };
   A.on = ev => {
     if (!ac || A.muted || !A.sfx) return; const t = ac.currentTime; tune = 0.93 + Math.random() * 0.14; pan = null;
-    if (ev.x != null && ac.createStereoPanner && /^(fire|blast|kill|hit|break|boom|build|shock|hero|evt|dig|cover|steal|down|up)$/.test(ev.k)) { pan = ac.createStereoPanner(); pan.connect(fxg); pan.pan.value = Math.max(-0.6, Math.min(0.6, (ev.x / (A.span || 1280) - 0.5) * 1.3)); }
-    if (A.extra && A.extra[ev.k]) { A.extra[ev.k](ev, t); return; }
+    if (ev.x != null && ac.createStereoPanner && /^(fire|blast|kill|hit|break|boom|build|shock|hero|evt|dig|cover|steal|down|up|grow|mend|pad|chain|cold|end|pull|loop)$/.test(ev.k)) { pan = ac.createStereoPanner(); pan.connect(fxg); pan.pan.value = Math.max(-0.6, Math.min(0.6, (ev.x / (A.span || 1280) - 0.5) * 1.3)); }
     switch (ev.k) {
       case 'tap': if (once('tap', 0.04)) { click(t, 0.13, 2300); body(t, 420, 640, 0.05, 0.12, 'triangle'); } break;
       case 'no': seq([220, 175], 0.09, 0.25, 0.08, 0.08); break;
@@ -197,6 +203,15 @@
       case 'pair': seq([659, 988, 1319], 0.1, 0.25, 0.1, 0.05); break;
       case 'rebirth': case 'phase': seq([262, 392, 523, 784], 0.2, 0.125, 0.12, 0.06); break;
       case 'boss': seq([110, 104, 110, 87], 0.28, 0.25, 0.2, 0.24); break;
+      case 'grow': body(t, 60, 130, 0.9, 0.55); air(t, 0.95, 0.4, 300, 3200, 1.2, 'bandpass', 0.7); ding([392, 523, 659, 784], 0.1, 0.16, 0.3); body(t + 0.86, 130, 44, 0.35, 0.6); click(t + 0.86, 0.4, 1500); break;
+      case 'mend': ding([523, 659, 784, 1047], 0.12, 0.08, 0.34, 'sine'); break;
+      case 'pad': if (once('pad', 0.05)) { ding([659, 988], 0.1, 0.07, 0.3, 'sine'); body(t, 90, 180, 0.3, 0.3); } break;
+      case 'pick': body(t, ev.what === 'mutation' ? 96 : 70, ev.what === 'mutation' ? 30 : 150, 0.7, 0.7); air(t, 0.8, 0.4, ev.what === 'mutation' ? 2600 : 400, ev.what === 'mutation' ? 160 : 4200, 0.9, 'bandpass', 0.9); ding(ev.what === 'mutation' ? [233, 220, 175] : [440, 659, 880, 1319], 0.12, 0.07, 0.4, ev.what === 'mutation' ? 'sawtooth' : 'triangle'); break;
+      case 'chain': if (once('chain', 0.07)) { click(t, 0.35, 1200); body(t, 170, 40, 0.3, 0.5); air(t, 0.3, 0.35, 1900, 160, 0.6, 'lowpass', 0.6); } break;
+      case 'cold': if (once('cold', 0.1)) body(t, 2400, 2250, 0.12, 0.06, 'triangle'); break;
+      case 'end': if (once('end', 0.08)) { click(t, 0.4, 4200); body(t, 900, 140, 0.12, 0.22, 'sawtooth'); } break;
+      case 'pull': case 'loop': body(t, 420, 60, 0.6, 0.4, 'triangle'); air(t, 0.6, 0.4, 3000, 260, 1.4, 'bandpass', 0.8); break;
+      case 'again': click(t, 0.9, 900); body(t, 150, 24, 1.4, 1); air(t, 1.5, 0.8, 3200, 90, 0.5, 'lowpass', 1); ding([523, 784, 1047, 1568], 0.14, 0.12, 0.6); break;
       case 'win': seq([523, 523, 523, 698, 880, 784, 880, 1047], 0.22, 0.25, 0.12, 0.14); break;
       case 'lose': seq([392, 370, 349, 330, 262], 0.3, 'triangle', 0.2, 0.2); break;
     }

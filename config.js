@@ -38,5 +38,18 @@ window.CONFIG = {
   heroNeed: { value: 8, min: 1, max: 100, step: 1 },         // experience for the next level: this, plus heroNeedStep per level
   heroNeedStep: { value: 4, min: 0, max: 40, step: 1 },
   heroMax: { value: 10, min: 1, max: 30, step: 1 },          // last level of a guardian
+  // Rogue Evolution (js/rogue.js)
+  evoMoney: { value: 230, min: 100, max: 800, step: 10 },     // coins at the start of a run
+  evoLives: { value: 30, min: 5, max: 100, step: 1 },         // lives at the start of a run
+  evoHp: { value: 1, min: 0.3, max: 3, step: 0.05 },          // all enemy health in this mode
+  evoGrowth: { value: 1.24, min: 1, max: 1.5, step: 0.005 },  // health multiplier per round
+  evoWave: { value: 120, min: 20, max: 600, step: 10 },       // health of the first round, before it is shared between enemies
+  evoWaveStep: { value: 62, min: 0, max: 300, step: 2 },      // more of it each round
+  evoSpeed: { value: 0.72, min: 0.3, max: 1.5, step: 0.02 },  // enemy speed: the first circuit is very short
+  evoStrong: { value: 2.3, min: 1, max: 4, step: 0.1 },       // damage against the countered element
+  evoWeak: { value: 0.5, min: 0, max: 1, step: 0.05 },        // damage against the others: a run starts with two towers only
+  evoReward: { value: 1, min: 0.2, max: 3, step: 0.05 },    // coins per kill, on top of rewardMult
+  evoBonus: { value: 60, min: 0, max: 300, step: 5 },         // coins at the end of round 1
+  evoBonusStep: { value: 4, min: 0, max: 40, step: 1 },       // more each round
   sellBack: { value: 0.75, min: 0, max: 1, step: 0.05 },     // share of the price returned
 };
